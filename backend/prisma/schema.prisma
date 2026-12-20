@@ -1,0 +1,535 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum TruckStatus {
+  ACTIVE
+  DISRUPTED
+  MAINTENANCE
+  INACTIVE
+}
+
+enum JourneyStatus {
+  SCHEDULED
+  IN_TRANSIT
+  DISRUPTED
+  COMPLETED
+  CANCELLED
+}
+
+enum ShipmentStatus {
+  CONFIRMED
+  IN_TRANSIT
+  AFFECTED
+  RESCUED
+  CANCELLED
+  FAILED
+}
+
+enum AllocationStatus {
+  RESERVED
+  IN_TRANSIT
+  AFFECTED
+  RESCUED
+  RELEASED
+  CANCELLED
+}
+
+enum IdempotencyStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+}
+
+enum DisruptionType {
+  COOLING_FAILURE
+  TEMPERATURE_EXCURSION
+  BREAKDOWN
+  TRAFFIC_DELAY
+}
+
+enum DisruptionSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DisruptionStatus {
+  OPEN
+  TRIAGING
+  RESCUE_PROPOSED
+  RESCUE_DISPATCHED
+  RESOLVED
+  CANCELLED
+}
+
+enum RescuePlanStatus {
+  PENDING
+  APPROVED
+  DISPATCHED
+  REJECTED
+  SUPERSEDED
+}
+
+enum DispatchDecisionType {
+  APPROVE
+  REJECT
+  OVERRIDE
+}
+
+// ============================================================================
+// FLEET, TEMPERATURE ZONES & ROUTES
+// ============================================================================
+
+model TemperatureZone {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  minTempC    Float    @map("min_temp_c")
+  maxTempC    Float    @map("max_temp_c")
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  compartments TruckCompartment[]
+
+  @@map("temperature_zones")
+}
+
+model Truck {
+  id                 String      @id @default(uuid()) @db.Uuid
+  registrationNumber String      @unique @map("registration_number")
+  code               String      @unique
+  carrierName        String      @map("carrier_name")
+  status             TruckStatus @default(ACTIVE)
+  currentLat         Float?      @map("current_lat")
+  currentLng         Float?      @map("current_lng")
+  avgSpeedKmh        Float       @default(55) @map("avg_speed_kmh")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  updatedAt          DateTime    @updatedAt @map("updated_at")
+
+  compartments        TruckCompartment[]
+  journeys            TruckJourney[]
+  temperatureReadings TemperatureReading[]
+  disruptions         Disruption[]
+  rescueCandidates    RescueCandidate[]
+  rescueAllocations   RescueAllocation[]
+
+  @@map("trucks")
+}
+
+model TruckCompartment {
+  id             String   @id @default(uuid()) @db.Uuid
+  truckId        String   @map("truck_id") @db.Uuid
+  zoneId         String   @map("zone_id") @db.Uuid
+  label          String
+  minTempC       Float    @map("min_temp_c")
+  maxTempC       Float    @map("max_temp_c")
+  palletCapacity Int      @map("pallet_capacity")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  truck              Truck               @relation(fields: [truckId], references: [id], onDelete: Cascade)
+  zone               TemperatureZone     @relation(fields: [zoneId], references: [id])
+  capacityBuckets    CapacityBucket[]
+  bookingAllocations BookingAllocation[]
+  rescueCandidates   RescueCandidate[]
+  rescueAllocations  RescueAllocation[]
+
+  @@unique([truckId, label])
+  @@index([truckId])
+  @@index([zoneId])
+  @@map("truck_compartments")
+}
+
+model Hub {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  city      String
+  latitude  Float
+  longitude Float
+  createdAt DateTime @default(now()) @map("created_at")
+
+  routesAsOrigin      Route[]        @relation("RouteOrigin")
+  routesAsDestination Route[]        @relation("RouteDestination")
+  segmentsFrom        RouteSegment[] @relation("SegmentFrom")
+  segmentsTo          RouteSegment[] @relation("SegmentTo")
+  shipmentsOrigin     Shipment[]     @relation("ShipmentOrigin")
+  shipmentsDest       Shipment[]     @relation("ShipmentDest")
+
+  @@map("hubs")
+}
+
+model Route {
+  id               String   @id @default(uuid()) @db.Uuid
+  code             String   @unique
+  name             String
+  originHubId      String   @map("origin_hub_id") @db.Uuid
+  destinationHubId String   @map("destination_hub_id") @db.Uuid
+  totalDistanceKm  Float    @map("total_distance_km")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  originHub      Hub            @relation("RouteOrigin", fields: [originHubId], references: [id])
+  destinationHub Hub            @relation("RouteDestination", fields: [destinationHubId], references: [id])
+  segments       RouteSegment[]
+  journeys       TruckJourney[]
+
+  @@map("routes")
+}
+
+model RouteSegment {
+  id          String   @id @default(uuid()) @db.Uuid
+  routeId     String   @map("route_id") @db.Uuid
+  fromHubId   String   @map("from_hub_id") @db.Uuid
+  toHubId     String   @map("to_hub_id") @db.Uuid
+  sequence    Int
+  distanceKm  Float    @map("distance_km")
+  estimatedMin Int     @map("estimated_min")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  route              Route                      @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  fromHub            Hub                        @relation("SegmentFrom", fields: [fromHubId], references: [id])
+  toHub              Hub                        @relation("SegmentTo", fields: [toHubId], references: [id])
+  capacityBuckets    CapacityBucket[]
+  allocationSegments BookingAllocationSegment[]
+
+  @@unique([routeId, sequence])
+  @@index([fromHubId, toHubId])
+  @@map("route_segments")
+}
+
+model TruckJourney {
+  id             String        @id @default(uuid()) @db.Uuid
+  truckId        String        @map("truck_id") @db.Uuid
+  routeId        String        @map("route_id") @db.Uuid
+  status         JourneyStatus @default(IN_TRANSIT)
+  currentSeq     Int           @default(1) @map("current_seq")
+  departureAt    DateTime      @map("departure_at")
+  arrivalAt      DateTime      @map("arrival_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  truck              Truck               @relation(fields: [truckId], references: [id])
+  route              Route               @relation(fields: [routeId], references: [id])
+  capacityBuckets    CapacityBucket[]
+  bookingAllocations BookingAllocation[]
+  rescueAllocations  RescueAllocation[]
+
+  @@index([truckId, status])
+  @@index([routeId, status])
+  @@map("truck_journeys")
+}
+
+// ============================================================================
+// CAPACITY ENGINE (SINGLE SOURCE OF TRUTH)
+// ============================================================================
+
+model CapacityBucket {
+  id              String   @id @default(uuid()) @db.Uuid
+  journeyId       String   @map("journey_id") @db.Uuid
+  routeSegmentId  String   @map("route_segment_id") @db.Uuid
+  compartmentId   String   @map("compartment_id") @db.Uuid
+  totalPallets    Int      @map("total_pallets")
+  reservedPallets Int      @default(0) @map("reserved_pallets")
+  version         Int      @default(1)
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  journey            TruckJourney               @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  routeSegment       RouteSegment               @relation(fields: [routeSegmentId], references: [id])
+  compartment        TruckCompartment           @relation(fields: [compartmentId], references: [id])
+  allocationSegments BookingAllocationSegment[]
+
+  @@unique([journeyId, routeSegmentId, compartmentId])
+  @@index([routeSegmentId, compartmentId])
+  @@index([journeyId])
+  @@map("capacity_buckets")
+}
+
+// ============================================================================
+// BOOKINGS & ATOMIC SPLIT ALLOCATIONS
+// ============================================================================
+
+model Shipment {
+  id                 String         @id @default(uuid()) @db.Uuid
+  externalShipmentId String?        @unique @map("external_shipment_id")
+  referenceCode      String         @unique @map("reference_code")
+  customerName       String         @map("customer_name")
+  cargoType          String         @map("cargo_type")
+  originHubId        String         @map("origin_hub_id") @db.Uuid
+  destinationHubId   String         @map("destination_hub_id") @db.Uuid
+  tempMinC           Float          @map("temp_min_c")
+  tempMaxC           Float          @map("temp_max_c")
+  palletQuantity     Int            @map("pallet_quantity")
+  allowSplit         Boolean        @default(true) @map("allow_split")
+  spoilageDeadlineAt DateTime       @map("spoilage_deadline_at")
+  status             ShipmentStatus @default(CONFIRMED)
+  metadata           Json?
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+
+  originHub         Hub                 @relation("ShipmentOrigin", fields: [originHubId], references: [id])
+  destinationHub    Hub                 @relation("ShipmentDest", fields: [destinationHubId], references: [id])
+  allocations       BookingAllocation[]
+  rescueAllocations RescueAllocation[]
+
+  @@index([status])
+  @@index([originHubId, destinationHubId])
+  @@map("shipments")
+}
+
+model BookingAllocation {
+  id             String           @id @default(uuid()) @db.Uuid
+  shipmentId     String           @map("shipment_id") @db.Uuid
+  journeyId      String           @map("journey_id") @db.Uuid
+  compartmentId  String           @map("compartment_id") @db.Uuid
+  palletQuantity Int              @map("pallet_quantity")
+  status         AllocationStatus @default(RESERVED)
+  isRescue       Boolean          @default(false) @map("is_rescue")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  shipment    Shipment                   @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  journey     TruckJourney               @relation(fields: [journeyId], references: [id])
+  compartment TruckCompartment           @relation(fields: [compartmentId], references: [id])
+  segments    BookingAllocationSegment[]
+
+  @@index([shipmentId])
+  @@index([journeyId, status])
+  @@map("booking_allocations")
+}
+
+model BookingAllocationSegment {
+  id               String @id @default(uuid()) @db.Uuid
+  allocationId     String @map("allocation_id") @db.Uuid
+  routeSegmentId   String @map("route_segment_id") @db.Uuid
+  capacityBucketId String @map("capacity_bucket_id") @db.Uuid
+  palletQuantity   Int    @map("pallet_quantity")
+
+  allocation     BookingAllocation @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+  routeSegment   RouteSegment      @relation(fields: [routeSegmentId], references: [id])
+  capacityBucket CapacityBucket    @relation(fields: [capacityBucketId], references: [id])
+
+  @@unique([allocationId, capacityBucketId])
+  @@index([capacityBucketId])
+  @@map("booking_allocation_segments")
+}
+
+// ============================================================================
+// IDEMPOTENCY & WEBHOOK DEDUPLICATION
+// ============================================================================
+
+model IdempotencyKey {
+  id             String            @id @default(uuid()) @db.Uuid
+  scope          String
+  key            String
+  requestHash    String            @map("request_hash")
+  status         IdempotencyStatus @default(PROCESSING)
+  responseStatus Int?              @map("response_status")
+  responseBody   Json?             @map("response_body")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  @@unique([scope, key])
+  @@map("idempotency_keys")
+}
+
+model WebhookEvent {
+  id              String        @id @default(uuid()) @db.Uuid
+  provider        String
+  externalEventId String        @map("external_event_id")
+  eventType       String        @map("event_type")
+  payload         Json
+  status          WebhookStatus @default(RECEIVED)
+  resultRefId     String?       @map("result_ref_id")
+  errorMessage    String?       @map("error_message")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  processedAt     DateTime?     @map("processed_at")
+
+  @@unique([provider, externalEventId])
+  @@map("webhook_events")
+}
+
+// ============================================================================
+// DISRUPTIONS, LOCAL AI RESCUE PLANNER & DISPATCHER OVERRIDES
+// ============================================================================
+
+model TemperatureReading {
+  id           String   @id @default(uuid()) @db.Uuid
+  truckId      String   @map("truck_id") @db.Uuid
+  compartment  String?
+  temperatureC Float    @map("temperature_c")
+  latitude     Float?
+  longitude    Float?
+  isAnomaly    Boolean  @default(false) @map("is_anomaly")
+  recordedAt   DateTime @default(now()) @map("recorded_at")
+
+  truck Truck @relation(fields: [truckId], references: [id])
+
+  @@index([truckId, recordedAt])
+  @@map("temperature_readings")
+}
+
+model Disruption {
+  id                String             @id @default(uuid()) @db.Uuid
+  referenceCode     String             @unique @map("reference_code")
+  truckId           String             @map("truck_id") @db.Uuid
+  type              DisruptionType
+  severity          DisruptionSeverity
+  status            DisruptionStatus   @default(OPEN)
+  summary           String
+  currentLat        Float?             @map("current_lat")
+  currentLng        Float?             @map("current_lng")
+  observedTempC     Float?             @map("observed_temp_c")
+  safeWindowMinutes Int                @default(120) @map("safe_window_minutes")
+  version           Int                @default(1)
+  affectedPallets   Int                @default(0) @map("affected_pallets")
+  metadata          Json?
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  resolvedAt        DateTime?          @map("resolved_at")
+
+  truck       Truck        @relation(fields: [truckId], references: [id])
+  rescuePlans RescuePlan[]
+
+  @@index([truckId, status])
+  @@index([status])
+  @@map("disruptions")
+}
+
+model RescuePlan {
+  id               String           @id @default(uuid()) @db.Uuid
+  disruptionId     String           @map("disruption_id") @db.Uuid
+  referenceCode    String           @unique @map("reference_code")
+  status           RescuePlanStatus @default(PENDING)
+  algorithmVersion String           @default("local-deterministic-v1") @map("algorithm_version")
+  aiExplanation    String           @map("ai_explanation")
+  recommendedScore Float?           @map("recommended_score")
+  totalPallets     Int              @map("total_pallets")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  disruption  Disruption         @relation(fields: [disruptionId], references: [id], onDelete: Cascade)
+  candidates  RescueCandidate[]
+  allocations RescueAllocation[]
+  decisions   DispatchDecision[]
+
+  @@index([disruptionId, status])
+  @@map("rescue_plans")
+}
+
+model RescueCandidate {
+  id                    String   @id @default(uuid()) @db.Uuid
+  rescuePlanId          String   @map("rescue_plan_id") @db.Uuid
+  truckId               String   @map("truck_id") @db.Uuid
+  compartmentId         String   @map("compartment_id") @db.Uuid
+  journeyId             String?  @map("journey_id") @db.Uuid
+  isEligible            Boolean  @map("is_eligible")
+  isSelected            Boolean  @default(false) @map("is_selected")
+  temperatureCompatible Boolean  @map("temperature_compatible")
+  routeCompatible       Boolean  @map("route_compatible")
+  availablePallets      Int      @map("available_pallets")
+  requiredPallets       Int      @map("required_pallets")
+  distanceKm            Float    @map("distance_km")
+  estimatedArrivalMin   Int      @map("estimated_arrival_min")
+  safeWindowMin         Int      @map("safe_window_min")
+  etaScore              Float?   @map("eta_score")
+  capacityScore         Float?   @map("capacity_score")
+  routeScore            Float?   @map("route_score")
+  totalScore            Float?   @map("total_score")
+  rejectionReason       String?  @map("rejection_reason")
+  rationale             String?
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  rescuePlan  RescuePlan       @relation(fields: [rescuePlanId], references: [id], onDelete: Cascade)
+  truck       Truck            @relation(fields: [truckId], references: [id])
+  compartment TruckCompartment @relation(fields: [compartmentId], references: [id])
+
+  @@index([rescuePlanId, isEligible])
+  @@map("rescue_candidates")
+}
+
+model RescueAllocation {
+  id             String   @id @default(uuid()) @db.Uuid
+  rescuePlanId   String   @map("rescue_plan_id") @db.Uuid
+  shipmentId     String   @map("shipment_id") @db.Uuid
+  truckId        String   @map("truck_id") @db.Uuid
+  journeyId      String   @map("journey_id") @db.Uuid
+  compartmentId  String   @map("compartment_id") @db.Uuid
+  palletQuantity Int      @map("pallet_quantity")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  rescuePlan  RescuePlan       @relation(fields: [rescuePlanId], references: [id], onDelete: Cascade)
+  shipment    Shipment         @relation(fields: [shipmentId], references: [id])
+  truck       Truck            @relation(fields: [truckId], references: [id])
+  journey     TruckJourney     @relation(fields: [journeyId], references: [id])
+  compartment TruckCompartment @relation(fields: [compartmentId], references: [id])
+
+  @@index([rescuePlanId])
+  @@map("rescue_allocations")
+}
+
+model DispatchDecision {
+  id                  String               @id @default(uuid()) @db.Uuid
+  rescuePlanId        String               @map("rescue_plan_id") @db.Uuid
+  disruptionId        String               @map("disruption_id") @db.Uuid
+  dispatcherRef       String               @map("dispatcher_ref")
+  decision            DispatchDecisionType
+  expectedVersion     Int                  @map("expected_version")
+  resultingVersion    Int                  @map("resulting_version")
+  overrideReason      String?              @map("override_reason")
+  previousCandidateId String?              @map("previous_candidate_id") @db.Uuid
+  selectedCandidateId String?              @map("selected_candidate_id") @db.Uuid
+  createdAt           DateTime             @default(now()) @map("created_at")
+
+  rescuePlan RescuePlan @relation(fields: [rescuePlanId], references: [id], onDelete: Cascade)
+
+  @@index([disruptionId, createdAt])
+  @@map("dispatch_decisions")
+}
+
+// ============================================================================
+// AUDIT LOG & TRANSACTIONAL OUTBOX
+// ============================================================================
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorRef   String   @map("actor_ref")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  eventType   String    @map("event_type")
+  aggregateId String    @map("aggregate_id")
+  payload     Json
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  publishedAt DateTime? @map("published_at")
+
+  @@index([publishedAt, createdAt])
+  @@map("outbox_events")
+}

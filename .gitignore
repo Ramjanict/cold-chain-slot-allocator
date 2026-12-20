@@ -1,0 +1,66 @@
+# ============================================================================
+# Dependencies & Package Managers
+# ============================================================================
+node_modules/
+.pnp/
+.pnp.js
+.pnpm-store/
+
+# ============================================================================
+# Environment Variables & Secrets (NEVER commit real credentials)
+# ============================================================================
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+*.pem
+*.key
+*.crt
+*.p12
+
+# ============================================================================
+# Build Outputs
+# ============================================================================
+dist/
+build/
+out/
+.next/
+backend/dist/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+next-env.d.ts
+
+# ============================================================================
+# Testing, Coverage & Debug Logs
+# ============================================================================
+coverage/
+.nyc_output/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ============================================================================
+# Docker & Local Database State
+# ============================================================================
+pgdata/
+redis-data/
+
+# ============================================================================
+# IDE, Editor & OS Files
+# ============================================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
