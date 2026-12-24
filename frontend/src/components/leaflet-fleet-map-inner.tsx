@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Check, Crosshair, Minus, Plus } from 'lucide-react';
+import { Check, Crosshair, Maximize2, Minimize2, Minus, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { Hub, Truck } from '@/lib/types';
 
@@ -30,9 +31,69 @@ export default function LeafletFleetMapInner({
   compact = false,
   onSelectTruck,
 }: LiveFleetMapProps) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const overlayRef = useRef<L.LayerGroup | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const toggleFullscreen = useCallback(async () => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+
+    try {
+      if (document.fullscreenElement === wrapper) {
+        await document.exitFullscreen();
+        return;
+      }
+      if (!isFullscreen && typeof wrapper.requestFullscreen === 'function') {
+        await wrapper.requestFullscreen();
+        return;
+      }
+    } catch {
+      // Fallback to CSS fixed fullscreen if native API is blocked
+    }
+
+    setIsFullscreen((prev) => !prev);
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(document.fullscreenElement === wrapperRef.current);
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen && !document.fullscreenElement) {
+        setIsFullscreen(false);
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (isFullscreen) {
+      document.body.style.overflow = 'hidden';
+      map?.scrollWheelZoom.enable();
+    } else {
+      document.body.style.overflow = '';
+      map?.scrollWheelZoom.disable();
+    }
+
+    const frame = requestAnimationFrame(() => map?.invalidateSize());
+    const timer = setTimeout(() => map?.invalidateSize(), 200);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      document.body.style.overflow = '';
+    };
+  }, [isFullscreen]);
 
   const hubCoords = useMemo(() => {
     if (hubs.length > 0) {
@@ -58,20 +119,43 @@ export default function LeafletFleetMapInner({
       scrollWheelZoom: false,
     });
 
-    // Clean light Voyager basemap matching ColdChain Pro reference palette
-    L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-      {
-        subdomains: 'abcd',
-        maxZoom: 18,
-      },
-    ).addTo(map);
+    // Clean pastel topographic basemap (zero API key required — works out of the box in Docker).
+    // If you obtain a dedicated CARTO Basemaps key from carto.com/basemaps/apikey,
+    // set NEXT_PUBLIC_USE_CARTO_TILES=true and NEXT_PUBLIC_CARTO_API_KEY=<key>.
+    const useCarto =
+      process.env.NEXT_PUBLIC_USE_CARTO_TILES === 'true' &&
+      Boolean(process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim());
+    const cartoKey = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim();
+
+    if (useCarto && cartoKey) {
+      L.tileLayer(
+        `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoKey)}`,
+        {
+          subdomains: 'abcd',
+          maxZoom: 18,
+        },
+      ).addTo(map);
+    } else {
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxZoom: 18,
+          attribution: 'Tiles &copy; Esri',
+        },
+      ).addTo(map);
+    }
 
     const group = L.layerGroup().addTo(map);
     mapRef.current = map;
     overlayRef.current = group;
 
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    resizeObserver.observe(containerRef.current);
+
     return () => {
+      resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
       overlayRef.current = null;
@@ -223,17 +307,22 @@ export default function LeafletFleetMapInner({
     }
   }, [trucks, hubCoords, compact, onSelectTruck]);
 
+  const showOverlays = !compact || isFullscreen;
+
   return (
     <div
+      ref={wrapperRef}
       className={cn(
-        'relative w-full overflow-hidden rounded-xl border border-slate-200/80 bg-[#e6eef6]',
-        heightClass,
+        'relative w-full overflow-hidden border border-slate-200/80 bg-[#e6eef6]',
+        isFullscreen
+          ? 'fixed inset-0 z-[100] h-screen w-screen rounded-none border-0'
+          : cn('isolate z-0 rounded-xl', heightClass),
       )}
     >
       <div ref={containerRef} className="h-full w-full" />
 
       {/* Legend Pill */}
-      {!compact && (
+      {showOverlays && (
         <div className="pointer-events-none absolute top-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-xl bg-white/95 backdrop-blur px-3 py-1.5 text-[11px] font-medium text-slate-600 shadow-sm border border-slate-200/70">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-blue-600" /> Chilled
@@ -251,7 +340,7 @@ export default function LeafletFleetMapInner({
       )}
 
       {/* Corridor Summary Pill */}
-      {!compact && (
+      {showOverlays && (
         <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex items-center gap-2.5 rounded-xl bg-white/95 backdrop-blur px-3.5 py-2 shadow-sm border border-slate-200/80">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200">
             <Check className="h-3.5 w-3.5" />
@@ -267,32 +356,48 @@ export default function LeafletFleetMapInner({
         </div>
       )}
 
-      {/* Custom Zoom Controls */}
+      {/* Custom Map Controls */}
       <div className="absolute bottom-3 right-3 z-[400] flex flex-col gap-1">
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="icon-xs"
           onClick={() => mapRef.current?.zoomIn()}
-          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-600 shadow-sm hover:bg-slate-50"
           aria-label="Zoom in"
+          title="Zoom in"
         >
           <Plus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-xs"
           onClick={() => mapRef.current?.zoomOut()}
-          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-600 shadow-sm hover:bg-slate-50"
           aria-label="Zoom out"
+          title="Zoom out"
         >
           <Minus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => mapRef.current?.setView([23.48, 90.75], compact ? 6.5 : 7.2)}
-          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-600 shadow-sm hover:bg-slate-50"
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-xs"
+          onClick={() => mapRef.current?.setView([23.48, 90.75], isFullscreen ? 7.5 : compact ? 6.5 : 7.2)}
           aria-label="Reset view"
+          title="Reset view"
         >
           <Crosshair className="h-3.5 w-3.5" />
-        </button>
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-xs"
+          onClick={toggleFullscreen}
+          aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen map'}
+          title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen map'}
+        >
+          {isFullscreen ? (
+            <Minimize2 className="h-3.5 w-3.5" />
+          ) : (
+            <Maximize2 className="h-3.5 w-3.5" />
+          )}
+        </Button>
       </div>
     </div>
   );

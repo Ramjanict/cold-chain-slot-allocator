@@ -5,6 +5,7 @@ import { Queue, Worker } from 'bullmq';
 import Redis from 'ioredis';
 import { PrismaService } from '../database/prisma.service';
 import { EVENTS_CHANNEL } from '../notifications/notifications.gateway';
+import { INTERACTIVE_TX_OPTIONS } from '../common/utils/prisma-tx.util';
 
 export const OUTBOX_QUEUE_NAME = 'coldchain-outbox-events';
 
@@ -133,7 +134,7 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
         `);
 
         return rows;
-      });
+      }, INTERACTIVE_TX_OPTIONS);
 
       processedCount = batch.length;
     } catch (err) {

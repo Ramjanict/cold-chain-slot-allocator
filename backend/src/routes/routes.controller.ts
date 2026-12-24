@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RoutesService } from './routes.service';
 import { CreateHubDto, CreateJourneyDto, CreateRouteDto } from './dto/routes.dto';
@@ -35,6 +35,13 @@ export class RoutesController {
   @ApiOperation({ summary: 'List all routes and segments' })
   listRoutes() {
     return this.routesService.listRoutes();
+  }
+
+  @Delete(':id')
+  @ResponseMessage('Route corridor deleted successfully')
+  @ApiOperation({ summary: 'Delete a route corridor that has no assigned truck journeys' })
+  deleteRoute(@Param('id', ParseUUIDPipe) id: string) {
+    return this.routesService.deleteRoute(id);
   }
 
   @Post('journeys')

@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsEnum,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -13,9 +14,15 @@ import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TruckStatus } from '@prisma/client';
 
+export const ALLOWED_TEMPERATURE_ZONES = ['FROZEN', 'CHILLED'] as const;
+export type AllowedTemperatureZone = (typeof ALLOWED_TEMPERATURE_ZONES)[number];
+
 export class CreateTemperatureZoneDto {
-  @ApiProperty({ example: 'CHILLED' })
+  @ApiProperty({ enum: ALLOWED_TEMPERATURE_ZONES, example: 'CHILLED' })
   @IsString()
+  @IsIn(ALLOWED_TEMPERATURE_ZONES, {
+    message: 'Temperature zone code must be FROZEN or CHILLED',
+  })
   code: string;
 
   @ApiProperty({ example: 'Chilled (2°C to 8°C)' })

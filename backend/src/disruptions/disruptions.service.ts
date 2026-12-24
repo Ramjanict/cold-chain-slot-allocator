@@ -19,6 +19,7 @@ import {
 } from './dto/disruptions.dto';
 import { generateRefCode } from '../common/utils/hash.util';
 import { isTemperatureExcursion } from '../common/utils/temperature.util';
+import { INTERACTIVE_TX_OPTIONS } from '../common/utils/prisma-tx.util';
 
 @Injectable()
 export class DisruptionsService {
@@ -66,7 +67,7 @@ export class DisruptionsService {
       }
 
       return { deduplicated: false, eventId: inserted[0].id };
-    });
+    }, INTERACTIVE_TX_OPTIONS);
 
     if (existingOrNew.deduplicated) {
       return {
@@ -192,7 +193,7 @@ export class DisruptionsService {
       }
 
       return { deduplicated: false, eventId: inserted[0].id };
-    });
+    }, INTERACTIVE_TX_OPTIONS);
 
     if (existingOrNew.deduplicated) {
       return {
@@ -351,7 +352,7 @@ export class DisruptionsService {
       );
 
       return createdDisruption;
-    });
+    }, INTERACTIVE_TX_OPTIONS);
 
     // Automatically run deterministic filter + local AI ranking rescue planner
     let rescuePlan: unknown = null;

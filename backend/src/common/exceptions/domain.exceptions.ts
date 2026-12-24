@@ -32,6 +32,17 @@ export class RescuePlanConflictException extends ConflictException {
   }
 }
 
+export class JourneyOverlapException extends ConflictException {
+  constructor(message: string, details?: Record<string, unknown>) {
+    super({
+      statusCode: 409,
+      code: 'JOURNEY_OVERLAP_CONFLICT',
+      message,
+      details,
+    });
+  }
+}
+
 export class DeterministicValidationException extends UnprocessableEntityException {
   constructor(message: string, violations: string[]) {
     super({

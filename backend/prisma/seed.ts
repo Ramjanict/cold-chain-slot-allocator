@@ -55,18 +55,6 @@ async function main() {
     },
   });
 
-  const cool = await prisma.temperatureZone.upsert({
-    where: { code: 'COOL' },
-    update: {},
-    create: {
-      code: 'COOL',
-      name: 'Controlled Cool (10°C to 15°C)',
-      minTempC: 10,
-      maxTempC: 15,
-      description: 'Sensitive pharmaceuticals and confectionery',
-    },
-  });
-
   // 2. Regional Hubs
   const hubDefs = [
     { code: 'DHK', name: 'Dhaka Central Cold Hub', city: 'Dhaka', latitude: 23.8103, longitude: 90.4125 },
@@ -197,7 +185,6 @@ async function main() {
       route: routeDhkCtg,
       compartments: [
         { zoneId: chilled.id, label: 'CHILLED-A', minTempC: 1, maxTempC: 8, palletCapacity: 14 },
-        { zoneId: cool.id, label: 'COOL-B', minTempC: 10, maxTempC: 15, palletCapacity: 10 },
       ],
     },
     {
@@ -374,7 +361,7 @@ async function main() {
   }
 
   console.log(
-    `Seed complete: 3 zones, ${hubDefs.length} hubs, 3 routes (${routeDhkCtg.code}, ${routeDhkSyl.code}, ${routeDhkKhl.code}), ${truckSpecs.length} trucks, 1 active vaccine shipment on TRK-001.`,
+    `Seed complete: 2 zones (FROZEN, CHILLED), ${hubDefs.length} hubs, 3 routes (${routeDhkCtg.code}, ${routeDhkSyl.code}, ${routeDhkKhl.code}), ${truckSpecs.length} trucks, 1 active vaccine shipment on TRK-001.`,
   );
 }
 

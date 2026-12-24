@@ -13,6 +13,7 @@ export interface CompatibleOption {
   routeCode: string;
   compartmentId: string;
   compartmentLabel: string;
+  zoneCode?: string;
   minTempC: number;
   maxTempC: number;
   segmentIds: string[];
@@ -56,6 +57,33 @@ export class CapacityEngineService {
     },
     tx?: Prisma.TransactionClient,
   ): Promise<CompatibleOption[]> {
+    const [options] = await this.findCompatibleOptionsForRanges(
+      {
+        originHubId: params.originHubId,
+        destinationHubId: params.destinationHubId,
+        ranges: [{ tempMinC: params.tempMinC, tempMaxC: params.tempMaxC }],
+        excludeTruckIds: params.excludeTruckIds,
+        minAvailablePallets: params.minAvailablePallets,
+      },
+      tx,
+    );
+    return options;
+  }
+
+  /**
+   * Loads active journeys & capacity buckets in ONE database query and matches
+   * every requested temperature range in memory using strict containment.
+   */
+  async findCompatibleOptionsForRanges(
+    params: {
+      originHubId: string;
+      destinationHubId: string;
+      ranges: Array<{ tempMinC: number; tempMaxC: number }>;
+      excludeTruckIds?: string[];
+      minAvailablePallets?: number;
+    },
+    tx?: Prisma.TransactionClient,
+  ): Promise<CompatibleOption[][]> {
     const client = tx ?? this.prisma;
     const minPallets = params.minAvailablePallets ?? 1;
 
@@ -78,14 +106,15 @@ export class CapacityEngineService {
         },
         capacityBuckets: {
           include: {
-            compartment: true,
-            routeSegment: true,
+            compartment: {
+              include: { zone: true },
+            },
           },
         },
       },
     });
 
-    const options: CompatibleOption[] = [];
+    const candidates: CompatibleOption[] = [];
 
     for (const journey of journeys) {
       const segments = journey.route.segments;
@@ -101,12 +130,13 @@ export class CapacityEngineService {
 
       const coveredSegments = segments.slice(startIdx, endIdx + 1);
       const coveredSegmentIds = coveredSegments.map((s) => s.id);
+      const coveredSegmentSet = new Set(coveredSegmentIds);
       const estimatedMinutes = coveredSegments.reduce((sum, s) => sum + s.estimatedMin, 0);
 
       // Group buckets by compartmentId
       const byComp = new Map<string, typeof journey.capacityBuckets>();
       for (const b of journey.capacityBuckets) {
-        if (!coveredSegmentIds.includes(b.routeSegmentId)) continue;
+        if (!coveredSegmentSet.has(b.routeSegmentId)) continue;
         const arr = byComp.get(b.compartmentId) ?? [];
         arr.push(b);
         byComp.set(b.compartmentId, arr);
@@ -115,25 +145,12 @@ export class CapacityEngineService {
       for (const [, buckets] of byComp.entries()) {
         if (buckets.length !== coveredSegmentIds.length) continue;
         const comp = buckets[0].compartment;
-
-        // STRICT numeric temperature range containment (never string label matching!)
-        if (
-          !isTemperatureRangeCompatible(
-            comp.minTempC,
-            comp.maxTempC,
-            params.tempMinC,
-            params.tempMaxC,
-          )
-        ) {
-          continue;
-        }
-
         const bottleneckAvailable = Math.min(
           ...buckets.map((b) => b.totalPallets - b.reservedPallets),
         );
         if (bottleneckAvailable < minPallets) continue;
 
-        options.push({
+        candidates.push({
           journeyId: journey.id,
           truckId: journey.truckId,
           truckCode: journey.truck.code,
@@ -142,6 +159,7 @@ export class CapacityEngineService {
           routeCode: journey.route.code,
           compartmentId: comp.id,
           compartmentLabel: comp.label,
+          zoneCode: comp.zone?.code,
           minTempC: comp.minTempC,
           maxTempC: comp.maxTempC,
           segmentIds: coveredSegmentIds,
@@ -155,14 +173,23 @@ export class CapacityEngineService {
     }
 
     // Prefer options with exact/tighter capacity fit and faster arrival
-    options.sort((a, b) => {
+    candidates.sort((a, b) => {
       if (a.availablePallets !== b.availablePallets) {
         return a.availablePallets - b.availablePallets;
       }
       return a.estimatedMinutes - b.estimatedMinutes;
     });
 
-    return options;
+    return params.ranges.map((range) =>
+      candidates.filter((opt) =>
+        isTemperatureRangeCompatible(
+          opt.minTempC,
+          opt.maxTempC,
+          range.tempMinC,
+          range.tempMaxC,
+        ),
+      ),
+    );
   }
 
   /**
@@ -219,29 +246,37 @@ export class CapacityEngineService {
     const sortedBucketIds = [...aggregated.keys()].sort((a, b) => a.localeCompare(b));
     await this.lockBucketsInSortedOrder(tx, sortedBucketIds);
 
-    for (const bucketId of sortedBucketIds) {
-      const qty = aggregated.get(bucketId)!;
-      const updated = await tx.$queryRaw<
-        Array<{ id: string; total_pallets: number; reserved_pallets: number }>
-      >(Prisma.sql`
-        UPDATE capacity_buckets
-        SET reserved_pallets = reserved_pallets + ${qty},
-            version = version + 1,
-            updated_at = NOW()
-        WHERE id = ${bucketId}::uuid
-          AND reserved_pallets + ${qty} <= total_pallets
-        RETURNING id, total_pallets, reserved_pallets
-      `);
+    const valuesSql = Prisma.join(
+      sortedBucketIds.map(
+        (bucketId) =>
+          Prisma.sql`(${bucketId}::uuid, ${aggregated.get(bucketId)!}::int)`,
+      ),
+    );
 
-      if (updated.length === 0) {
-        this.logger.warn(
-          `Guarded capacity update rejected for bucket ${bucketId} (+${qty} pallets). Rolling back transaction.`,
-        );
-        throw new InsufficientCapacityException(
-          `Insufficient capacity on bucket ${bucketId} for ${qty} pallets. Entire transaction rolled back.`,
-          { bucketId, requestedPallets: qty },
-        );
-      }
+    const updated = await tx.$queryRaw<
+      Array<{ id: string; total_pallets: number; reserved_pallets: number }>
+    >(Prisma.sql`
+      UPDATE capacity_buckets AS cb
+      SET reserved_pallets = cb.reserved_pallets + v.qty,
+          version = cb.version + 1,
+          updated_at = NOW()
+      FROM (VALUES ${valuesSql}) AS v(id, qty)
+      WHERE cb.id = v.id
+        AND cb.reserved_pallets + v.qty <= cb.total_pallets
+      RETURNING cb.id, cb.total_pallets, cb.reserved_pallets
+    `);
+
+    if (updated.length !== sortedBucketIds.length) {
+      const updatedIds = new Set(updated.map((r) => r.id));
+      const failedBucketId = sortedBucketIds.find((id) => !updatedIds.has(id))!;
+      const qty = aggregated.get(failedBucketId)!;
+      this.logger.warn(
+        `Guarded capacity update rejected for bucket ${failedBucketId} (+${qty} pallets). Rolling back transaction.`,
+      );
+      throw new InsufficientCapacityException(
+        `Insufficient capacity on bucket ${failedBucketId} for ${qty} pallets. Entire transaction rolled back.`,
+        { bucketId: failedBucketId, requestedPallets: qty },
+      );
     }
   }
 
@@ -263,16 +298,21 @@ export class CapacityEngineService {
     const sortedBucketIds = [...aggregated.keys()].sort((a, b) => a.localeCompare(b));
     await this.lockBucketsInSortedOrder(tx, sortedBucketIds);
 
-    for (const bucketId of sortedBucketIds) {
-      const qty = aggregated.get(bucketId)!;
-      await tx.$executeRaw(Prisma.sql`
-        UPDATE capacity_buckets
-        SET reserved_pallets = GREATEST(0, reserved_pallets - ${qty}),
-            version = version + 1,
-            updated_at = NOW()
-        WHERE id = ${bucketId}::uuid
-      `);
-    }
+    const valuesSql = Prisma.join(
+      sortedBucketIds.map(
+        (bucketId) =>
+          Prisma.sql`(${bucketId}::uuid, ${aggregated.get(bucketId)!}::int)`,
+      ),
+    );
+
+    await tx.$executeRaw(Prisma.sql`
+      UPDATE capacity_buckets AS cb
+      SET reserved_pallets = GREATEST(0, cb.reserved_pallets - v.qty),
+          version = cb.version + 1,
+          updated_at = NOW()
+      FROM (VALUES ${valuesSql}) AS v(id, qty)
+      WHERE cb.id = v.id
+    `);
   }
 
   async getAvailabilityMatrix(params: {
@@ -308,6 +348,8 @@ export class CapacityEngineService {
       },
       orderBy: [
         { journey: { truck: { code: 'asc' } } },
+        { journey: { route: { code: 'asc' } } },
+        { compartment: { label: 'asc' } },
         { routeSegment: { sequence: 'asc' } },
       ],
     });

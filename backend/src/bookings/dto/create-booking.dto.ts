@@ -1,4 +1,5 @@
 import {
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -9,6 +10,7 @@ import {
   IsUUID,
   Max,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -27,6 +29,27 @@ export class AllocationLegInputDto {
   @IsInt()
   @Min(1)
   @Max(200)
+  palletQuantity: number;
+}
+
+export class BookingZoneRequestDto {
+  @ApiPropertyOptional({ example: 'CHILLED', description: 'Temperature zone code label (e.g. CHILLED, FROZEN)' })
+  @IsOptional()
+  @IsString()
+  zoneCode?: string;
+
+  @ApiProperty({ example: 2 })
+  @IsNumber()
+  tempMinC: number;
+
+  @ApiProperty({ example: 8 })
+  @IsNumber()
+  tempMaxC: number;
+
+  @ApiProperty({ example: 6 })
+  @IsInt()
+  @Min(1)
+  @Max(500)
   palletQuantity: number;
 }
 
@@ -52,19 +75,43 @@ export class CreateBookingDto {
   @IsUUID()
   destinationHubId: string;
 
-  @ApiProperty({ example: 2 })
+  @ApiPropertyOptional({
+    example: 2,
+    description: 'Required when zoneRequests is not provided.',
+  })
+  @ValidateIf((o: CreateBookingDto) => !o.zoneRequests?.length || o.tempMinC !== undefined)
   @IsNumber()
-  tempMinC: number;
+  tempMinC?: number;
 
-  @ApiProperty({ example: 8 })
+  @ApiPropertyOptional({
+    example: 8,
+    description: 'Required when zoneRequests is not provided.',
+  })
+  @ValidateIf((o: CreateBookingDto) => !o.zoneRequests?.length || o.tempMaxC !== undefined)
   @IsNumber()
-  tempMaxC: number;
+  tempMaxC?: number;
 
-  @ApiProperty({ example: 10 })
+  @ApiPropertyOptional({
+    example: 10,
+    description: 'Required when zoneRequests is not provided; automatically summed from zoneRequests when supplied.',
+  })
+  @ValidateIf((o: CreateBookingDto) => !o.zoneRequests?.length || o.palletQuantity !== undefined)
   @IsInt()
   @Min(1)
   @Max(500)
-  palletQuantity: number;
+  palletQuantity?: number;
+
+  @ApiPropertyOptional({
+    type: [BookingZoneRequestDto],
+    description:
+      'Optional list of temperature zone requests (e.g. CHILLED + FROZEN) to allocate atomically in a single shipment transaction.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => BookingZoneRequestDto)
+  zoneRequests?: BookingZoneRequestDto[];
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()

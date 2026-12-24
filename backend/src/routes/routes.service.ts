@@ -1,8 +1,21 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { JourneyOverlapException } from '../common/exceptions/domain.exceptions';
+import { INTERACTIVE_TX_OPTIONS } from '../common/utils/prisma-tx.util';
 import { CreateHubDto, CreateJourneyDto, CreateRouteDto } from './dto/routes.dto';
 import { JourneyStatus } from '@prisma/client';
+
+const ACTIVE_JOURNEY_STATUSES: JourneyStatus[] = [
+  JourneyStatus.SCHEDULED,
+  JourneyStatus.IN_TRANSIT,
+  JourneyStatus.DISRUPTED,
+];
 
 @Injectable()
 export class RoutesService {
@@ -11,8 +24,36 @@ export class RoutesService {
     private readonly auditService: AuditService,
   ) {}
 
-  createHub(dto: CreateHubDto) {
-    return this.prisma.hub.create({ data: dto });
+  async createHub(dto: CreateHubDto) {
+    const code = dto.code.trim().toUpperCase();
+    const name = dto.name.trim();
+    const city = dto.city.trim();
+
+    if (!code || !name || !city) {
+      throw new BadRequestException('Hub code, name, and city are required');
+    }
+
+    const existing = await this.prisma.hub.findFirst({
+      where: { code: { equals: code, mode: 'insensitive' } },
+      select: { id: true, code: true },
+    });
+    if (existing) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'HUB_CODE_DUPLICATE',
+        message: `Hub code "${code}" already exists.`,
+      });
+    }
+
+    return this.prisma.hub.create({
+      data: {
+        code,
+        name,
+        city,
+        latitude: dto.latitude,
+        longitude: dto.longitude,
+      },
+    });
   }
 
   listHubs() {
@@ -20,22 +61,67 @@ export class RoutesService {
   }
 
   async createRoute(dto: CreateRouteDto) {
+    const code = dto.code.trim().toUpperCase();
+    const name = dto.name.trim();
+
+    if (!code || !name) {
+      throw new BadRequestException('Route code and name are required');
+    }
     if (!dto.segments.length) {
       throw new BadRequestException('Route must include at least one segment');
     }
-    const totalDistanceKm = dto.segments.reduce((acc, s) => acc + s.distanceKm, 0);
+
+    const sortedSegments = [...dto.segments].sort((a, b) => a.sequence - b.sequence);
+    for (let i = 0; i < sortedSegments.length; i++) {
+      const seg = sortedSegments[i];
+      if (seg.fromHubId === seg.toHubId) {
+        throw new BadRequestException(
+          `Segment #${seg.sequence} cannot start and end at the same hub`,
+        );
+      }
+      if (i > 0 && sortedSegments[i - 1].toHubId !== seg.fromHubId) {
+        throw new BadRequestException(
+          `Segments must form a contiguous chain (segment #${seg.sequence} must start at the previous segment's destination hub)`,
+        );
+      }
+    }
+
+    if (sortedSegments[0].fromHubId !== dto.originHubId) {
+      throw new BadRequestException(
+        'First segment origin hub must match route originHubId',
+      );
+    }
+    if (sortedSegments[sortedSegments.length - 1].toHubId !== dto.destinationHubId) {
+      throw new BadRequestException(
+        'Last segment destination hub must match route destinationHubId',
+      );
+    }
+
+    const existing = await this.prisma.route.findFirst({
+      where: { code: { equals: code, mode: 'insensitive' } },
+      select: { id: true, code: true },
+    });
+    if (existing) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'ROUTE_CODE_DUPLICATE',
+        message: `Route corridor "${code}" already exists.`,
+      });
+    }
+
+    const totalDistanceKm = sortedSegments.reduce((acc, s) => acc + s.distanceKm, 0);
     return this.prisma.route.create({
       data: {
-        code: dto.code,
-        name: dto.name,
+        code,
+        name,
         originHubId: dto.originHubId,
         destinationHubId: dto.destinationHubId,
         totalDistanceKm,
         segments: {
-          create: dto.segments.map((s) => ({
+          create: sortedSegments.map((s, idx) => ({
             fromHubId: s.fromHubId,
             toHubId: s.toHubId,
-            sequence: s.sequence,
+            sequence: idx + 1,
             distanceKm: s.distanceKm,
             estimatedMin: s.estimatedMin,
           })),
@@ -60,11 +146,85 @@ export class RoutesService {
     });
   }
 
+  async deleteRoute(id: string) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT id FROM routes WHERE id = ${id}::uuid FOR UPDATE`;
+
+        const existing = await tx.route.findUnique({
+          where: { id },
+          include: {
+            segments: { select: { id: true } },
+          },
+        });
+        if (!existing) {
+          throw new NotFoundException(`Route ${id} not found`);
+        }
+
+        const journeyCount = await tx.truckJourney.count({
+          where: { routeId: id },
+        });
+        if (journeyCount > 0) {
+          throw new ConflictException({
+            statusCode: 409,
+            code: 'ROUTE_HAS_JOURNEYS',
+            message: `Cannot delete route ${existing.code} because it is referenced by ${journeyCount} truck journey(s). Only unused routes can be deleted.`,
+            details: {
+              routeId: id,
+              routeCode: existing.code,
+              journeyCount,
+            },
+          });
+        }
+
+        await tx.route.delete({ where: { id } });
+
+        await this.auditService.recordAudit(
+          {
+            actorRef: 'operator',
+            action: 'ROUTE_DELETED',
+            entityType: 'ROUTE',
+            entityId: id,
+            metadata: {
+              code: existing.code,
+              name: existing.name,
+              segmentsRemoved: existing.segments.length,
+            },
+          },
+          tx,
+        );
+
+        await tx.outboxEvent.create({
+          data: {
+            eventType: 'route.deleted',
+            aggregateId: id,
+            payload: {
+              routeId: id,
+              routeCode: existing.code,
+            },
+          },
+        });
+
+        return { id, code: existing.code, deleted: true };
+      },
+      { maxWait: 10000, timeout: 30000 },
+    );
+  }
+
   /**
    * Creates a truck journey and automatically initializes segment-level
    * capacity_buckets for every (segment x compartment) pair.
    */
   async createJourney(dto: CreateJourneyDto) {
+    const departureAt = new Date(dto.departureAt);
+    const arrivalAt = new Date(dto.arrivalAt);
+    if (Number.isNaN(departureAt.getTime()) || Number.isNaN(arrivalAt.getTime())) {
+      throw new BadRequestException('Invalid departureAt or arrivalAt timestamp');
+    }
+    if (arrivalAt <= departureAt) {
+      throw new BadRequestException('arrivalAt must be after departureAt');
+    }
+
     const truck = await this.prisma.truck.findUnique({
       where: { id: dto.truckId },
       include: { compartments: true },
@@ -84,15 +244,50 @@ export class RoutesService {
       throw new NotFoundException(`Route ${dto.routeId} not found`);
     }
 
+    const status = dto.status ?? JourneyStatus.IN_TRANSIT;
+
     return this.prisma.$transaction(async (tx) => {
+      // Serialize concurrent journey assignments per truck to prevent race-condition overlaps
+      await tx.$executeRaw`SELECT id FROM trucks WHERE id = ${dto.truckId}::uuid FOR UPDATE`;
+
+      if (ACTIVE_JOURNEY_STATUSES.includes(status)) {
+        const overlapping = await tx.truckJourney.findFirst({
+          where: {
+            truckId: dto.truckId,
+            status: { in: ACTIVE_JOURNEY_STATUSES },
+            departureAt: { lt: arrivalAt },
+            arrivalAt: { gt: departureAt },
+          },
+          include: { route: { select: { code: true, name: true } } },
+          orderBy: { departureAt: 'asc' },
+        });
+
+        if (overlapping) {
+          throw new JourneyOverlapException(
+            `Truck ${truck.code} already has an active journey on route ${overlapping.route.code} (${overlapping.status}) from ${overlapping.departureAt.toISOString()} to ${overlapping.arrivalAt.toISOString()} that overlaps with the requested window.`,
+            {
+              truckId: truck.id,
+              truckCode: truck.code,
+              conflictingJourneyId: overlapping.id,
+              conflictingRouteCode: overlapping.route.code,
+              conflictingStatus: overlapping.status,
+              conflictingDepartureAt: overlapping.departureAt.toISOString(),
+              conflictingArrivalAt: overlapping.arrivalAt.toISOString(),
+              requestedDepartureAt: departureAt.toISOString(),
+              requestedArrivalAt: arrivalAt.toISOString(),
+            },
+          );
+        }
+      }
+
       const journey = await tx.truckJourney.create({
         data: {
           truckId: dto.truckId,
           routeId: dto.routeId,
-          status: dto.status ?? JourneyStatus.IN_TRANSIT,
+          status,
           currentSeq: dto.currentSeq ?? 1,
-          departureAt: new Date(dto.departureAt),
-          arrivalAt: new Date(dto.arrivalAt),
+          departureAt,
+          arrivalAt,
         },
       });
 
@@ -140,7 +335,7 @@ export class RoutesService {
           capacityBuckets: { include: { routeSegment: true, compartment: true } },
         },
       });
-    });
+    }, INTERACTIVE_TX_OPTIONS);
   }
 
   listJourneys() {

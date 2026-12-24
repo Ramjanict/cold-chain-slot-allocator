@@ -21,6 +21,7 @@ import {
 } from './dto/dispatch.dto';
 import { RescuePlanConflictException } from '../common/exceptions/domain.exceptions';
 import { withPgRetry } from '../common/utils/retry.util';
+import { INTERACTIVE_TX_OPTIONS } from '../common/utils/prisma-tx.util';
 
 @Injectable()
 export class DispatchService {
@@ -52,8 +53,9 @@ export class DispatchService {
 
   async rejectPlan(rescuePlanId: string, dto: RejectRescuePlanDto) {
     return withPgRetry(async () => {
-      return this.prisma.$transaction(async (tx) => {
-        const plan = await tx.rescuePlan.findUnique({ where: { id: rescuePlanId } });
+      return this.prisma.$transaction(
+        async (tx) => {
+          const plan = await tx.rescuePlan.findUnique({ where: { id: rescuePlanId } });
         if (!plan) {
           throw new NotFoundException(`RescuePlan ${rescuePlanId} not found`);
         }
@@ -145,7 +147,8 @@ export class DispatchService {
           disruptionVersion: updatedDisruption.version,
           decision,
         };
-      });
+      },
+      INTERACTIVE_TX_OPTIONS);
     });
   }
 
@@ -172,8 +175,9 @@ export class DispatchService {
   ) {
     try {
       return await withPgRetry(async () => {
-        return this.prisma.$transaction(async (tx) => {
-          const plan = await tx.rescuePlan.findUnique({
+        return this.prisma.$transaction(
+          async (tx) => {
+            const plan = await tx.rescuePlan.findUnique({
             where: { id: rescuePlanId },
             include: {
               candidates: {
@@ -416,35 +420,32 @@ export class DispatchService {
             tx,
           );
 
-          await this.auditService.recordOutbox(
-            {
-              eventType: 'rescue.dispatched',
-              aggregateId: rescuePlanId,
-              payload: {
-                rescuePlanId,
-                disruptionId: disruption.id,
-                disruptionVersion: updatedDisruption.version,
-                dispatcherRef: params.dispatcherRef,
-                decision: params.decisionType,
-                rescueTruckCode: targetCandidate.truck.code,
-                compartmentLabel: targetCandidate.compartment.label,
-                rescuedPallets: totalPallets,
+          await tx.outboxEvent.createMany({
+            data: [
+              {
+                eventType: 'rescue.dispatched',
+                aggregateId: rescuePlanId,
+                payload: {
+                  rescuePlanId,
+                  disruptionId: disruption.id,
+                  disruptionVersion: updatedDisruption.version,
+                  dispatcherRef: params.dispatcherRef,
+                  decision: params.decisionType,
+                  rescueTruckCode: targetCandidate.truck.code,
+                  compartmentLabel: targetCandidate.compartment.label,
+                  rescuedPallets: totalPallets,
+                } as Prisma.InputJsonValue,
               },
-            },
-            tx,
-          );
-
-          await this.auditService.recordOutbox(
-            {
-              eventType: 'capacity.updated',
-              aggregateId: rescuePlanId,
-              payload: {
-                reason: 'rescue.dispatched',
-                rescueTruckCode: targetCandidate.truck.code,
+              {
+                eventType: 'capacity.updated',
+                aggregateId: rescuePlanId,
+                payload: {
+                  reason: 'rescue.dispatched',
+                  rescueTruckCode: targetCandidate.truck.code,
+                } as Prisma.InputJsonValue,
               },
-            },
-            tx,
-          );
+            ],
+          });
 
           return {
             status: 'DISPATCHED',
@@ -457,7 +458,8 @@ export class DispatchService {
             rescuedPallets: totalPallets,
             dispatchDecision: decision,
           };
-        });
+        },
+        INTERACTIVE_TX_OPTIONS);
       });
     } catch (err) {
       // Log conflicted attempts outside rolled-back transaction for full audit trail

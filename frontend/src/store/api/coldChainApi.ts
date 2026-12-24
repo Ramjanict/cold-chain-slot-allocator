@@ -94,6 +94,13 @@ export const coldChainApi = createApi({
       query: ({ id, ...body }) => ({ url: `/fleet/trucks/${id}/status`, method: 'PATCH', body }),
       invalidatesTags: ['Trucks', 'Capacity', 'Audit', 'Outbox'],
     }),
+    deleteTruck: builder.mutation<
+      ApiEnvelope<{ id: string; code: string; deleted: boolean }>,
+      string
+    >({
+      query: (id) => ({ url: `/fleet/trucks/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Trucks', 'Journeys', 'Capacity', 'Audit', 'Outbox'],
+    }),
 
     // Hubs, Routes & Journeys
     getHubs: builder.query<ApiEnvelope<Hub[]>, void>({
@@ -129,6 +136,13 @@ export const coldChainApi = createApi({
     >({
       query: (body) => ({ url: '/routes', method: 'POST', body }),
       invalidatesTags: ['Routes'],
+    }),
+    deleteRoute: builder.mutation<
+      ApiEnvelope<{ id: string; code: string; deleted: boolean }>,
+      string
+    >({
+      query: (id) => ({ url: `/routes/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Routes', 'Journeys', 'Capacity', 'Audit', 'Outbox'],
     }),
     getJourneys: builder.query<ApiEnvelope<TruckJourney[]>, void>({
       query: () => '/routes/journeys',
@@ -258,10 +272,12 @@ export const {
   useGetTruckByIdQuery,
   useCreateTruckMutation,
   useUpdateTruckStatusMutation,
+  useDeleteTruckMutation,
   useGetHubsQuery,
   useCreateHubMutation,
   useGetRoutesQuery,
   useCreateRouteMutation,
+  useDeleteRouteMutation,
   useGetJourneysQuery,
   useCreateJourneyMutation,
   useGetCapacityAvailabilityQuery,

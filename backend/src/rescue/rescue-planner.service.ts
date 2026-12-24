@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { CandidateFilterService, AffectedCargoSummary } from './candidate-filter.service';
 import { CandidateRankingService } from './candidate-ranking.service';
 import { generateRefCode } from '../common/utils/hash.util';
+import { INTERACTIVE_TX_OPTIONS } from '../common/utils/prisma-tx.util';
 
 @Injectable()
 export class RescuePlannerService {
@@ -228,7 +229,7 @@ export class RescuePlannerService {
         ...plan,
         disruptionVersion: updatedDisruption.version,
       };
-    });
+    }, INTERACTIVE_TX_OPTIONS);
   }
 
   async getPlanById(id: string) {

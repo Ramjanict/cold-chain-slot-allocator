@@ -43,8 +43,6 @@ export function getZoneBadgeClass(code?: string): string {
       return 'bg-indigo-50 text-indigo-700 border-indigo-200';
     case 'CHILLED':
       return 'bg-sky-50 text-sky-700 border-sky-200';
-    case 'COOL':
-      return 'bg-amber-50 text-amber-700 border-amber-200';
     default:
       return 'bg-slate-100 text-slate-700 border-slate-200';
   }

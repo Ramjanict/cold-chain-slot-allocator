@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { FleetService } from './fleet.service';
 import { CreateTemperatureZoneDto, CreateTruckDto, UpdateTruckStatusDto } from './dto/fleet.dto';
@@ -52,5 +52,12 @@ export class FleetController {
     @Body() dto: UpdateTruckStatusDto,
   ) {
     return this.fleetService.updateTruckStatus(id, dto);
+  }
+
+  @Delete('trucks/:id')
+  @ResponseMessage('Truck deleted successfully')
+  @ApiOperation({ summary: 'Delete a truck if it has no booking, disruption, or rescue history' })
+  deleteTruck(@Param('id', ParseUUIDPipe) id: string) {
+    return this.fleetService.deleteTruck(id);
   }
 }
