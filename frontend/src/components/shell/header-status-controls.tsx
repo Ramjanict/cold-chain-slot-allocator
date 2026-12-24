@@ -6,6 +6,7 @@ import { Bell, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { isActiveDisruption } from '@/lib/domain-metrics';
+import { ServiceLinksDialog } from '@/components/shell/service-links-dialog';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
   coldChainApi,
@@ -68,6 +69,8 @@ export function HeaderStatusControls() {
 
   return (
     <>
+      <ServiceLinksDialog />
+
       <Button
         variant="ghost"
         size="sm"

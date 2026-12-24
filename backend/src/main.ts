@@ -43,8 +43,36 @@ async function bootstrap() {
 
   const port = parseInt(process.env.PORT || '4000', 10);
   await app.listen(port, '0.0.0.0');
-  logger.log(`Backend API running on http://localhost:${port}/api/v1`);
-  logger.log(`Swagger OpenAPI docs available at http://localhost:${port}/api/docs`);
+
+  const frontendUrl = (process.env.PUBLIC_FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  const backendUrl = (process.env.PUBLIC_BACKEND_URL || `http://localhost:${port}`).replace(/\/+$/, '');
+  const wsUrl = `${backendUrl.replace(/^http/, 'ws')}/events`;
+
+  const serviceRows: Array<[string, string]> = [
+    ['Operations Dashboard (Frontend)', frontendUrl],
+    ['Concurrency & Stress Proof Lab', `${frontendUrl}/simulator`],
+    ['Backend REST API (/api/v1)', `${backendUrl}/api/v1`],
+    ['Swagger / OpenAPI Docs', `${backendUrl}/api/docs`],
+    ['Health Check', `${backendUrl}/api/v1/health`],
+    ['Socket.IO Real-Time Stream', wsUrl],
+  ];
+
+  const divider = '='.repeat(76);
+  const subDivider = `${' '.repeat(2)}${'-'.repeat(32)}  ${'-'.repeat(38)}`;
+  const tableLines = serviceRows.map(([name, url]) => `  ${name.padEnd(32)}  ${url}`).join('\n');
+
+  logger.log(
+    [
+      '',
+      divider,
+      '  Cold-Chain Cargo Capacity & Emergency Re-allocation Platform',
+      divider,
+      `  ${'Service'.padEnd(32)}  URL`,
+      subDivider,
+      tableLines,
+      divider,
+    ].join('\n'),
+  );
 }
 
 bootstrap();

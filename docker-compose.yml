@@ -47,6 +47,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: "4000"
+      PUBLIC_FRONTEND_URL: http://localhost:${FRONTEND_PORT:-3000}
+      PUBLIC_BACKEND_URL: http://localhost:${BACKEND_PORT:-4000}
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-coldchain}?schema=public
       REDIS_HOST: redis
       REDIS_PORT: "6379"
