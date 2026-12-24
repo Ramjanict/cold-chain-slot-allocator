@@ -55,8 +55,6 @@ Built for the **RajTech First Round — Backend & Full-Stack System Design Chall
 
 ## Architecture & Tech Stack
 
-Full Mermaid diagrams (system architecture, database ERD, sequence flows, and PDF traceability matrix) are documented in [docs/final-architecture.md](docs/final-architecture.md) and [docs/backend-architecture.md](docs/backend-architecture.md).
-
 ### Backend (`backend/`)
 
 - **Framework:** NestJS 11 + TypeScript (modular monolith)
@@ -99,8 +97,7 @@ cold-chain-slot-allocator/
 │   │   └── seed.ts                  # Idempotent Bangladesh cold-chain dataset
 │   ├── src/                         # NestJS modules (fleet, routes, capacity, bookings, idempotency, disruptions, rescue, dispatch, audit, notifications, workers)
 │   ├── test/concurrency.e2e-spec.ts # Real PostgreSQL concurrency tests
-│   ├── Dockerfile
-│   └── .env.example
+│   └── Dockerfile
 ├── frontend/
 │   ├── public/reefer-truck.jpg
 │   ├── src/
@@ -108,14 +105,8 @@ cold-chain-slot-allocator/
 │   │   ├── components/              # AppShell, Leaflet map, KPI sparklines, shadcn/ui
 │   │   ├── lib/                     # Types, raw API tester, utilities
 │   │   └── store/                   # Redux Toolkit + RTK Query API slice
-│   ├── Dockerfile
-│   └── .env.example
-├── docs/
-│   ├── final-architecture.md
-│   └── backend-architecture.md
+│   └── Dockerfile
 ├── docker-compose.yml
-├── .env.example
-├── .gitignore
 ├── README.md
 └── git-log.md
 ```
@@ -125,11 +116,7 @@ cold-chain-slot-allocator/
 ## Local Development (Without Docker)
 
 ```bash
-# 1. Copy example env files and configure PostgreSQL + Redis
-cp .env.example .env
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env.local
-
+# 1. Configure DATABASE_URL in backend/.env and NEXT_PUBLIC_API_URL in frontend/.env.local
 # 2. Backend
 cd backend
 npm install
@@ -156,4 +143,4 @@ npm run test:e2e   # Real PostgreSQL concurrency suite (requires running DB)
 
 ## Environment Variables & Security
 
-Real `.env` and `.env.local` files are strictly excluded via `.gitignore` and never committed. Only safe templates (`.env.example`, `backend/.env.example`, `frontend/.env.example`) are tracked in Git.
+Real `.env` and `.env.local` files are strictly excluded locally and never committed.
