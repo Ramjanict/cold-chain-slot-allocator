@@ -58,12 +58,32 @@ Unlike general dry-goods freight marketplaces, this platform dynamically allocat
 
 ### Core Challenges Solved
 
-|     # | Business Challenge                                     | What Goes Wrong Without Protection                                                                                                               | Solution & Engineering Guarantee                                                                                                                                                                                                                                                                                                            | Database-Level Enforcement                                                                                                           | Verify Live                                       |
-| ----: | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| **1** | **Flash-Surge Overselling & Split-Shipment Deadlocks** | Hundreds of ERP bookings race for the last pallet slots, overselling trucks or committing Leg A while Leg B fails (stranded cargo)               | Single-source-of-truth `CapacityEngineService` locks all required buckets in **deterministic sorted UUID order** (`SELECT ... FOR UPDATE`), executes guarded updates, and rolls back the entire split transaction on any shortfall                                                                                                          | `UNIQUE(journey_id, route_segment_id, compartment_id)` + `CHECK (reserved_pallets >= 0 AND reserved_pallets <= total_pallets)`       | `/simulator` → Flash-Surge Burst & Split Rollback |
-| **2** | **Duplicate Webhook & Retry Storms**                   | Timed-out ERP retries and repeated IoT sensors double-book scarce cold capacity or spawn duplicate alerts                                        | Bookings insert `idempotency_keys` with canonical SHA-256 `request_hash` inside the **same ACID transaction** (`ON CONFLICT DO NOTHING` + `FOR UPDATE` replay returning `X-Idempotency-Replay: true`; payload mismatch returns `409 Conflict`). Webhooks deduplicate via `webhook_events`                                                   | `UNIQUE(scope, key)` on `idempotency_keys` + `UNIQUE(provider, external_event_id)` on `webhook_events`                               | `/bookings` & `/simulator` → Retry / IoT Storm    |
-| **3** | **Mid-Route Cooling Failures & Unsafe AI Triage**      | Flooded dispatchers take too long to match nearby trucks, while blind AI assignment risks moving vaccines into incompatible temps or late trucks | **3-stage local AI-assisted rescue planner** (zero paid API key required; optional local Ollama prose enhancer): **(1)** deterministic `CandidateFilterService`, **(2)** weighted `CandidateRankingService`, **(3)** non-bypassable `RescueValidatorService` re-run inside approval transaction. Rejected candidates and reasons are stored | `CHECK (min_temp_c <= max_temp_c)` + shared `CapacityEngineService` reservation path                                                 | `/disruptions` & `/rescue-planner`                |
-| **4** | **Conflicting Dispatcher Overrides**                   | Two managers click approve/override on competing rescue plans at the same millisecond, double-dispatching trucks and corrupting audit trails     | Pessimistic row lock on `disruptions` (`SELECT ... FOR UPDATE`) + optimistic version check (`expectedVersion === disruption.version`). Exactly **one** dispatcher receives `200 OK`; losers get `409 Conflict` (`RESCUE_PLAN_CONFLICT`) and conflicted attempts are still logged                                                            | Partial unique index `one_active_rescue_per_disruption` on `rescue_plans (disruption_id) WHERE status IN ('APPROVED', 'DISPATCHED')` | `/simulator` → Competing Dispatcher Race          |
+#### 1. Flash-Surge Overselling & Split-Shipment Deadlocks
+- **Risk:** Hundreds of ERP bookings race for the last pallet slots, overselling trucks or committing Leg A while Leg B fails (leaving stranded cargo).
+- **Solution:** Single-source-of-truth `CapacityEngineService` locks all required buckets in **deterministic sorted UUID order** (`SELECT ... FOR UPDATE`), executes guarded SQL updates, and rolls back the entire split transaction on any shortfall.
+- **Database Enforcement:** `UNIQUE(journey_id, route_segment_id, compartment_id)` and `CHECK (reserved_pallets >= 0 AND reserved_pallets <= total_pallets)` on `capacity_buckets`.
+- **Verify Live:** `/simulator` → **Flash-Surge Burst** & **Split-Shipment Rollback**
+
+#### 2. Duplicate Webhook & Retry Storms
+- **Risk:** Timed-out ERP retries and repeated IoT alerts double-book scarce cold-storage capacity or spawn duplicate disruptions.
+- **Solution:** Bookings insert `idempotency_keys` with a canonical SHA-256 `request_hash` inside the **same ACID transaction** (`ON CONFLICT DO NOTHING` + `FOR UPDATE` replay returning `X-Idempotency-Replay: true`; mutated payloads return `409 Conflict`). Webhooks deduplicate via `webhook_events`.
+- **Database Enforcement:** `UNIQUE(scope, key)` on `idempotency_keys` and `UNIQUE(provider, external_event_id)` on `webhook_events`.
+- **Verify Live:** `/bookings` & `/simulator` → **Retry Storm** & **IoT Alert Storm**
+
+#### 3. Mid-Route Cooling Failures & Unsafe AI Triage
+- **Risk:** Flooded dispatchers take too long to match nearby trucks, while blind AI assignment risks moving vaccines into incompatible temperatures or late vehicles.
+- **Solution:** **3-stage local AI-assisted rescue planner** (zero paid API key required; optional local Ollama prose enhancer):
+  1. Hard deterministic `CandidateFilterService` (exact numeric temperature containment, corridor coverage, capacity, spoilage ETA)
+  2. Weighted local `CandidateRankingService` (`0.45 × ETA + 0.30 × Capacity Fit + 0.25 × Route Proximity`)
+  3. Non-bypassable `RescueValidatorService` re-run inside the approval transaction — every rejected candidate and rejection reason is persisted.
+- **Database Enforcement:** `CHECK (min_temp_c <= max_temp_c)` plus shared `CapacityEngineService` reservation path.
+- **Verify Live:** `/disruptions` & `/rescue-planner`
+
+#### 4. Conflicting Dispatcher Overrides
+- **Risk:** Two managers approve or override competing rescue plans at the same millisecond, double-dispatching trucks and corrupting audit trails.
+- **Solution:** Pessimistic row lock on `disruptions` (`SELECT ... FOR UPDATE`) combined with optimistic version check (`expectedVersion === disruption.version`). Exactly **one** dispatcher receives `200 OK`; losers receive `409 Conflict` (`RESCUE_PLAN_CONFLICT`), and conflicted attempts are recorded in `audit_logs`.
+- **Database Enforcement:** Partial unique index `one_active_rescue_per_disruption` on `rescue_plans (disruption_id) WHERE status IN ('APPROVED', 'DISPATCHED')`.
+- **Verify Live:** `/simulator` → **Competing Dispatcher Race**
 
 ---
 
