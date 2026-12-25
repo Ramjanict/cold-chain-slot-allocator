@@ -43,7 +43,7 @@ docker compose down
 ## Overview & Business Problem Coverage
 
 > **RajTech First Round — Backend & Full-Stack System Design Challenge**  
-> **Scope:** 100% core allocation, concurrency, idempotency, disruption triage, and conflict-resolution depth *(no login/JWT/RBAC per assignment brief)*.
+> **Scope:** 100% core allocation, concurrency, idempotency, disruption triage, and conflict-resolution depth _(no login/JWT/RBAC per assignment brief)_.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![NestJS](https://img.shields.io/badge/NestJS-11-E0234E?style=flat-square&logo=nestjs&logoColor=white)
@@ -58,12 +58,12 @@ Unlike general dry-goods freight marketplaces, this platform dynamically allocat
 
 ### Core Challenges Solved
 
-| # | Business Challenge | What Goes Wrong Without Protection | Solution & Engineering Guarantee | Database-Level Enforcement | Verify Live |
-|---:|---|---|---|---|---|
-| **1** | **Flash-Surge Overselling & Split-Shipment Deadlocks** | Hundreds of ERP bookings race for the last pallet slots, overselling trucks or committing Leg A while Leg B fails (stranded cargo) | Single-source-of-truth `CapacityEngineService` locks all required buckets in **deterministic sorted UUID order** (`SELECT ... FOR UPDATE`), executes guarded updates, and rolls back the entire split transaction on any shortfall | `UNIQUE(journey_id, route_segment_id, compartment_id)` + `CHECK (reserved_pallets >= 0 AND reserved_pallets <= total_pallets)` | `/simulator` → Flash-Surge Burst & Split Rollback |
-| **2** | **Duplicate Webhook & Retry Storms** | Timed-out ERP retries and repeated IoT sensors double-book scarce cold capacity or spawn duplicate alerts | Bookings insert `idempotency_keys` with canonical SHA-256 `request_hash` inside the **same ACID transaction** (`ON CONFLICT DO NOTHING` + `FOR UPDATE` replay returning `X-Idempotency-Replay: true`; payload mismatch returns `409 Conflict`). Webhooks deduplicate via `webhook_events` | `UNIQUE(scope, key)` on `idempotency_keys` + `UNIQUE(provider, external_event_id)` on `webhook_events` | `/bookings` & `/simulator` → Retry / IoT Storm |
-| **3** | **Mid-Route Cooling Failures & Unsafe AI Triage** | Flooded dispatchers take too long to match nearby trucks, while blind AI assignment risks moving vaccines into incompatible temps or late trucks | **3-stage local AI-assisted rescue planner** (zero paid API key required; optional local Ollama prose enhancer): **(1)** deterministic `CandidateFilterService`, **(2)** weighted `CandidateRankingService`, **(3)** non-bypassable `RescueValidatorService` re-run inside approval transaction. Rejected candidates and reasons are stored | `CHECK (min_temp_c <= max_temp_c)` + shared `CapacityEngineService` reservation path | `/disruptions` & `/rescue-planner` |
-| **4** | **Conflicting Dispatcher Overrides** | Two managers click approve/override on competing rescue plans at the same millisecond, double-dispatching trucks and corrupting audit trails | Pessimistic row lock on `disruptions` (`SELECT ... FOR UPDATE`) + optimistic version check (`expectedVersion === disruption.version`). Exactly **one** dispatcher receives `200 OK`; losers get `409 Conflict` (`RESCUE_PLAN_CONFLICT`) and conflicted attempts are still logged | Partial unique index `one_active_rescue_per_disruption` on `rescue_plans (disruption_id) WHERE status IN ('APPROVED', 'DISPATCHED')` | `/simulator` → Competing Dispatcher Race |
+|     # | Business Challenge                                     | What Goes Wrong Without Protection                                                                                                               | Solution & Engineering Guarantee                                                                                                                                                                                                                                                                                                            | Database-Level Enforcement                                                                                                           | Verify Live                                       |
+| ----: | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| **1** | **Flash-Surge Overselling & Split-Shipment Deadlocks** | Hundreds of ERP bookings race for the last pallet slots, overselling trucks or committing Leg A while Leg B fails (stranded cargo)               | Single-source-of-truth `CapacityEngineService` locks all required buckets in **deterministic sorted UUID order** (`SELECT ... FOR UPDATE`), executes guarded updates, and rolls back the entire split transaction on any shortfall                                                                                                          | `UNIQUE(journey_id, route_segment_id, compartment_id)` + `CHECK (reserved_pallets >= 0 AND reserved_pallets <= total_pallets)`       | `/simulator` → Flash-Surge Burst & Split Rollback |
+| **2** | **Duplicate Webhook & Retry Storms**                   | Timed-out ERP retries and repeated IoT sensors double-book scarce cold capacity or spawn duplicate alerts                                        | Bookings insert `idempotency_keys` with canonical SHA-256 `request_hash` inside the **same ACID transaction** (`ON CONFLICT DO NOTHING` + `FOR UPDATE` replay returning `X-Idempotency-Replay: true`; payload mismatch returns `409 Conflict`). Webhooks deduplicate via `webhook_events`                                                   | `UNIQUE(scope, key)` on `idempotency_keys` + `UNIQUE(provider, external_event_id)` on `webhook_events`                               | `/bookings` & `/simulator` → Retry / IoT Storm    |
+| **3** | **Mid-Route Cooling Failures & Unsafe AI Triage**      | Flooded dispatchers take too long to match nearby trucks, while blind AI assignment risks moving vaccines into incompatible temps or late trucks | **3-stage local AI-assisted rescue planner** (zero paid API key required; optional local Ollama prose enhancer): **(1)** deterministic `CandidateFilterService`, **(2)** weighted `CandidateRankingService`, **(3)** non-bypassable `RescueValidatorService` re-run inside approval transaction. Rejected candidates and reasons are stored | `CHECK (min_temp_c <= max_temp_c)` + shared `CapacityEngineService` reservation path                                                 | `/disruptions` & `/rescue-planner`                |
+| **4** | **Conflicting Dispatcher Overrides**                   | Two managers click approve/override on competing rescue plans at the same millisecond, double-dispatching trucks and corrupting audit trails     | Pessimistic row lock on `disruptions` (`SELECT ... FOR UPDATE`) + optimistic version check (`expectedVersion === disruption.version`). Exactly **one** dispatcher receives `200 OK`; losers get `409 Conflict` (`RESCUE_PLAN_CONFLICT`) and conflicted attempts are still logged                                                            | Partial unique index `one_active_rescue_per_disruption` on `rescue_plans (disruption_id) WHERE status IN ('APPROVED', 'DISPATCHED')` | `/simulator` → Competing Dispatcher Race          |
 
 ---
 
@@ -267,26 +267,26 @@ erDiagram
 
 ### Domain Table Catalog
 
-| Domain | Tables | Responsibility |
-|---|---|---|
-| **Fleet & Network** | `temperature_zones`, `trucks`, `truck_compartments`, `hubs`, `routes`, `route_segments`, `truck_journeys` | Multi-compartment trucks with certified temperature ranges, regional hub coordinates (WGS84), and ordered corridor segments allowing mid-route capacity reuse |
-| **Capacity Engine** | `capacity_buckets` | Single source of truth for pallet availability per `(journey, segment, compartment)` with optimistic `version` counter |
-| **Bookings & Splits** | `shipments`, `booking_allocations`, `booking_allocation_segments` | Customer cargo requirements, single or multi-truck split allocations, and exact segment bucket occupancy (`is_rescue` flag supported) |
-| **Deduplication** | `idempotency_keys`, `webhook_events` | Canonical SHA-256 request deduplication with stored replay response + IoT/telematics webhook uniqueness |
-| **Emergency & Rescue** | `temperature_readings`, `disruptions`, `rescue_plans`, `rescue_candidates`, `rescue_allocations`, `dispatch_decisions` | Live telemetry history, optimistic-versioned disruptions, ranked eligible + rejected candidates with reasons, and immutable dispatcher decision log |
-| **Audit & Messaging** | `audit_logs`, `outbox_events` | Append-only audit trail (including conflicted override attempts) and transactional outbox polled via `FOR UPDATE SKIP LOCKED` |
+| Domain                 | Tables                                                                                                                 | Responsibility                                                                                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Fleet & Network**    | `temperature_zones`, `trucks`, `truck_compartments`, `hubs`, `routes`, `route_segments`, `truck_journeys`              | Multi-compartment trucks with certified temperature ranges, regional hub coordinates (WGS84), and ordered corridor segments allowing mid-route capacity reuse |
+| **Capacity Engine**    | `capacity_buckets`                                                                                                     | Single source of truth for pallet availability per `(journey, segment, compartment)` with optimistic `version` counter                                        |
+| **Bookings & Splits**  | `shipments`, `booking_allocations`, `booking_allocation_segments`                                                      | Customer cargo requirements, single or multi-truck split allocations, and exact segment bucket occupancy (`is_rescue` flag supported)                         |
+| **Deduplication**      | `idempotency_keys`, `webhook_events`                                                                                   | Canonical SHA-256 request deduplication with stored replay response + IoT/telematics webhook uniqueness                                                       |
+| **Emergency & Rescue** | `temperature_readings`, `disruptions`, `rescue_plans`, `rescue_candidates`, `rescue_allocations`, `dispatch_decisions` | Live telemetry history, optimistic-versioned disruptions, ranked eligible + rejected candidates with reasons, and immutable dispatcher decision log           |
+| **Audit & Messaging**  | `audit_logs`, `outbox_events`                                                                                          | Append-only audit trail (including conflicted override attempts) and transactional outbox polled via `FOR UPDATE SKIP LOCKED`                                 |
 
 ### Hard PostgreSQL Constraints & Safety Rules
 
-| Invariant | SQL Enforcement (`migration.sql`) |
-|---|---|
-| Zero overselling & zero negative capacity | `CHECK ("reserved_pallets" >= 0 AND "reserved_pallets" <= "total_pallets")` on `capacity_buckets` |
-| Unique segment bucket | `UNIQUE ("journey_id", "route_segment_id", "compartment_id")` on `capacity_buckets` |
-| Valid temperature intervals | `CHECK ("min_temp_c" <= "max_temp_c")` on `temperature_zones` & `truck_compartments`; `CHECK ("temp_min_c" <= "temp_max_c")` on `shipments` |
-| Positive pallet quantities | `CHECK ("pallet_capacity" > 0)` & `CHECK ("pallet_quantity" > 0)` |
-| Single idempotent booking per ERP key | `UNIQUE ("scope", "key")` on `idempotency_keys` |
-| Single processed webhook per sensor event | `UNIQUE ("provider", "external_event_id")` on `webhook_events` |
-| At most **one** active rescue per disruption | `CREATE UNIQUE INDEX "one_active_rescue_per_disruption" ON "rescue_plans" ("disruption_id") WHERE "status" IN ('APPROVED', 'DISPATCHED')` |
+| Invariant                                    | SQL Enforcement (`migration.sql`)                                                                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Zero overselling & zero negative capacity    | `CHECK ("reserved_pallets" >= 0 AND "reserved_pallets" <= "total_pallets")` on `capacity_buckets`                                           |
+| Unique segment bucket                        | `UNIQUE ("journey_id", "route_segment_id", "compartment_id")` on `capacity_buckets`                                                         |
+| Valid temperature intervals                  | `CHECK ("min_temp_c" <= "max_temp_c")` on `temperature_zones` & `truck_compartments`; `CHECK ("temp_min_c" <= "temp_max_c")` on `shipments` |
+| Positive pallet quantities                   | `CHECK ("pallet_capacity" > 0)` & `CHECK ("pallet_quantity" > 0)`                                                                           |
+| Single idempotent booking per ERP key        | `UNIQUE ("scope", "key")` on `idempotency_keys`                                                                                             |
+| Single processed webhook per sensor event    | `UNIQUE ("provider", "external_event_id")` on `webhook_events`                                                                              |
+| At most **one** active rescue per disruption | `CREATE UNIQUE INDEX "one_active_rescue_per_disruption" ON "rescue_plans" ("disruption_id") WHERE "status" IN ('APPROVED', 'DISPATCHED')`   |
 
 ### Deterministic Temperature Containment Formula
 
@@ -299,6 +299,7 @@ $$\text{compartment.minTempC} \le \text{cargo.tempMinC} \quad \land \quad \text{
 ## Tech Stack
 
 ### Backend (`backend/`)
+
 - **Framework:** NestJS 11 + TypeScript (modular monolith)
 - **Database & ORM:** PostgreSQL 17 + Prisma 6
 - **Queue & Real-Time:** Redis 7 + BullMQ transactional outbox worker (`FOR UPDATE SKIP LOCKED`) + Socket.IO Gateway (`/events`)
@@ -306,6 +307,7 @@ $$\text{compartment.minTempC} \le \text{cargo.tempMinC} \quad \land \quad \text{
 - **Testing:** Jest unit tests + real PostgreSQL concurrency E2E suite (`test/concurrency.e2e-spec.ts`)
 
 ### Frontend (`frontend/`)
+
 - **Framework:** Next.js 15 (App Router) + TypeScript (`output: 'standalone'`)
 - **Styling & UI:** Tailwind CSS 4 + shadcn/ui component primitives
 - **State & Real-Time:** Redux Toolkit + RTK Query + Socket.IO Client (auto-invalidates cache on live events)
@@ -328,39 +330,40 @@ Every endpoint under `/api/v1` returns a consistent envelope with dynamic, endpo
 
 Errors follow the matching contract via `AllExceptionsFilter` (`success: false`, `statusCode`, `code`, `message`, `path`, `timestamp`).
 
-| Domain | Endpoints |
-|---|---|
-| **Health** | `GET /health` |
-| **Fleet & Zones** | `GET/POST /fleet/zones`, `GET/POST /fleet/trucks`, `GET /fleet/trucks/:id`, `PATCH /fleet/trucks/:id/status` |
-| **Routes & Journeys** | `GET/POST /routes/hubs`, `GET/POST /routes`, `GET/POST /routes/journeys` |
-| **Capacity Engine** | `GET /capacity/availability`, `GET /capacity/trucks/:id` |
-| **Bookings** | `POST /bookings` *(supports `Idempotency-Key`)*, `GET /bookings`, `GET /bookings/:id`, `POST /bookings/:id/cancel` |
-| **Webhooks** | `POST /webhooks/iot/temperature`, `POST /webhooks/trucking/disruption` |
-| **Disruptions & Rescue** | `GET /disruptions`, `GET /disruptions/:id`, `POST /disruptions/:id/rescue-plans`, `GET /rescue-plans/:id` |
-| **Dispatcher Decisions** | `POST /rescue-plans/:id/approve`, `POST /rescue-plans/:id/override`, `POST /rescue-plans/:id/reject` |
-| **Audit & Outbox** | `GET /audit`, `GET /audit/outbox` |
+| Domain                   | Endpoints                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| **Health**               | `GET /health`                                                                                                      |
+| **Fleet & Zones**        | `GET/POST /fleet/zones`, `GET/POST /fleet/trucks`, `GET /fleet/trucks/:id`, `PATCH /fleet/trucks/:id/status`       |
+| **Routes & Journeys**    | `GET/POST /routes/hubs`, `GET/POST /routes`, `GET/POST /routes/journeys`                                           |
+| **Capacity Engine**      | `GET /capacity/availability`, `GET /capacity/trucks/:id`                                                           |
+| **Bookings**             | `POST /bookings` _(supports `Idempotency-Key`)_, `GET /bookings`, `GET /bookings/:id`, `POST /bookings/:id/cancel` |
+| **Webhooks**             | `POST /webhooks/iot/temperature`, `POST /webhooks/trucking/disruption`                                             |
+| **Disruptions & Rescue** | `GET /disruptions`, `GET /disruptions/:id`, `POST /disruptions/:id/rescue-plans`, `GET /rescue-plans/:id`          |
+| **Dispatcher Decisions** | `POST /rescue-plans/:id/approve`, `POST /rescue-plans/:id/override`, `POST /rescue-plans/:id/reject`               |
+| **Audit & Outbox**       | `GET /audit`, `GET /audit/outbox`                                                                                  |
 
 ---
 
 ## Operations Console & Pre-Seeded Showcase Data
 
-| Route | View |
-|---|---|
-| `/` | **Operations Dashboard** — Sparkline KPIs, Leaflet Fleet Map, Alerts, Capacity Donut, 4-Step Emergency Stepper, Available Trucks |
-| `/bookings` | **Bookings** — KPIs, Status Donut, Atomic Split-Booking & Idempotency Replay / Mutation Lab |
-| `/fleet` | **Fleet & Trucks** — Live Fleet Map, Truck Status Table, Segment Capacity Matrix, Register Truck & Assign Journey |
-| `/shipments` | **Shipments** — Cargo Breakdown Chart, Searchable Shipments Table, Spoilage Deadlines |
-| `/disruptions` | **Emergency Center** — IoT Alert Simulator, Disruptions Feed, Optimistic Version Dispatch Controls |
-| `/rescue-planner` | **AI Rescue Planner** — 3-Column Details, Ranked Rescue Trucks, Deterministic Validation Checklist |
-| `/analytics` | **Analytics & Reports** — Segment Utilization, Temperature Distribution, JSON Report Export |
-| `/audit` | **Audit Logs** — Immutable Activity Trail, Details Inspector, Transactional Outbox Explorer |
-| `/simulator` | **Stress Simulator Lab** — 5 one-click live concurrency tests against PostgreSQL |
+| Route             | View                                                                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `/`               | **Operations Dashboard** — Sparkline KPIs, Leaflet Fleet Map, Alerts, Capacity Donut, 4-Step Emergency Stepper, Available Trucks |
+| `/bookings`       | **Bookings** — KPIs, Status Donut, Atomic Split-Booking & Idempotency Replay / Mutation Lab                                      |
+| `/fleet`          | **Fleet & Trucks** — Live Fleet Map, Truck Status Table, Segment Capacity Matrix, Register Truck & Assign Journey                |
+| `/shipments`      | **Shipments** — Cargo Breakdown Chart, Searchable Shipments Table, Spoilage Deadlines                                            |
+| `/disruptions`    | **Emergency Center** — IoT Alert Simulator, Disruptions Feed, Optimistic Version Dispatch Controls                               |
+| `/rescue-planner` | **AI Rescue Planner** — 3-Column Details, Ranked Rescue Trucks, Deterministic Validation Checklist                               |
+| `/analytics`      | **Analytics & Reports** — Segment Utilization, Temperature Distribution, JSON Report Export                                      |
+| `/audit`          | **Audit Logs** — Immutable Activity Trail, Details Inspector, Transactional Outbox Explorer                                      |
+| `/simulator`      | **Stress Simulator Lab** — 5 one-click live concurrency tests against PostgreSQL                                                 |
 
 On first boot, `prisma/seed.ts` **idempotently** populates every single table so the console is immediately rich and interactive:
+
 - **3 temperature zones** (`FROZEN`, `CHILLED`, `COOL`), **6 regional hubs**, **3 multi-segment routes**, **7 refrigerated trucks** (`TRK-001`–`TRK-007`)
 - **7 shipments** covering every lifecycle state (`AFFECTED`, real atomic `SPLIT CONFIRMED`, `IN_TRANSIT`, `RESCUED`, `CANCELLED`)
 - **Active disruption `DSR-SEED-001`** on `TRK-001` (`15.8°C` cooling failure, `10` affected vaccine pallets) with **`PENDING` plan `RPL-SEED-001`** (`TRK-002` Best Match `91.4%`, `TRK-003` backup `81.6%`, plus `TRK-004`/`TRK-005`/`TRK-006` deterministically rejected with exact reasons — and approving succeeds live!)
-- **Historical disruption `DSR-SEED-002`** (`DISPATCHED` plan + `SUPERSEDED` peer + `DispatchDecision`), **10 temperature readings**, **3 idempotency keys**, **3 webhook events**, **10 audit logs** *(including `RESCUE_DISPATCH_CONFLICT`)*, and **7 outbox events** *(published + pending)*
+- **Historical disruption `DSR-SEED-002`** (`DISPATCHED` plan + `SUPERSEDED` peer + `DispatchDecision`), **10 temperature readings**, **3 idempotency keys**, **3 webhook events**, **10 audit logs** _(including `RESCUE_DISPATCH_CONFLICT`)_, and **7 outbox events** _(published + pending)_
 
 ---
 
