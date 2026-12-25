@@ -8,9 +8,6 @@ interface SystemStatusFooterProps {
   collapsed?: boolean;
 }
 
-/**
- * Isolated Client Component for the live PostgreSQL + Redis connectivity indicator.
- */
 export function SystemStatusFooter({ collapsed = false }: SystemStatusFooterProps) {
   const { data: healthRes } = useGetHealthQuery(undefined, {
     pollingInterval: 15000,

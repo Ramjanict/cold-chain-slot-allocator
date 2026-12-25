@@ -41,7 +41,7 @@ function SidebarContent({
 }: SidebarContentProps) {
   return (
     <>
-      {/* Brand Header */}
+
       <div
         className={cn(
           'flex items-center h-[72px] border-b border-white/[0.07] shrink-0',
@@ -71,7 +71,6 @@ function SidebarContent({
         {mobileCloseButton}
       </div>
 
-      {/* Primary Nav */}
       <nav className={cn('flex-1 py-5 overflow-y-auto overflow-x-hidden', collapsed ? 'px-2' : 'px-3')}>
         <SidebarNav collapsed={collapsed} onNavigate={onNavigate} />
 
@@ -93,7 +92,6 @@ function SidebarContent({
         </div>
       </nav>
 
-      {/* Zero Spoilage Guarantee Card + Live Status Footer */}
       <div className={cn('p-3.5 space-y-3 shrink-0', collapsed && 'px-2')}>
         {collapsed ? (
           <div
@@ -131,12 +129,6 @@ function SidebarContent({
   );
 }
 
-/**
- * Thin Client Component wrapper that handles:
- * - Desktop sidebar collapse/expand with localStorage persistence & Ctrl/Cmd+B shortcut
- * - Mobile slide-over navigation drawer with backdrop, Escape close, and route auto-close
- * Static header/badge/page content stays server-rendered via ReactNode slots.
- */
 export function SidebarShell({
   swaggerUrl,
   headerSearch,
@@ -148,7 +140,6 @@ export function SidebarShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Restore saved desktop sidebar preference after hydration
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -178,12 +169,10 @@ export function SidebarShell({
     }
   }, [toggleDesktop]);
 
-  // Close mobile drawer on route navigation
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
 
-  // Keyboard shortcuts: Ctrl/Cmd+B toggles sidebar, Escape closes mobile drawer
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && mobileOpen) {
@@ -206,7 +195,6 @@ export function SidebarShell({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mobileOpen, handleToggleClick]);
 
-  // Lock body scroll when mobile drawer is open
   useEffect(() => {
     if (!mobileOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -220,7 +208,7 @@ export function SidebarShell({
 
   return (
     <div className="flex min-h-screen bg-[#eef3f9]">
-      {/* Desktop Deep Navy Gradient Sidebar */}
+
       <aside
         aria-label="Primary Sidebar"
         className={cn(
@@ -231,7 +219,6 @@ export function SidebarShell({
         <SidebarContent swaggerUrl={swaggerUrl} collapsed={collapsed} />
       </aside>
 
-      {/* Mobile Slide-Over Drawer Backdrop */}
       {mobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden transition-opacity"
@@ -240,7 +227,6 @@ export function SidebarShell({
         />
       )}
 
-      {/* Mobile Slide-Over Sidebar Drawer */}
       <aside
         aria-label="Mobile Navigation"
         className={cn(
@@ -266,9 +252,8 @@ export function SidebarShell({
         />
       </aside>
 
-      {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Crisp White Top Header Bar */}
+
         <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/80 bg-white/95 backdrop-blur px-4 lg:px-7">
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <Button
@@ -280,7 +265,7 @@ export function SidebarShell({
               aria-expanded={mobileOpen || !collapsed}
               className="h-10 w-10 shrink-0 rounded-xl hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700"
             >
-              {/* Show open icon when collapsed on desktop or closed on mobile */}
+
               <span className="hidden lg:inline-flex">
                 {collapsed ? (
                   <PanelLeftOpen className="h-[18px] w-[18px]" />

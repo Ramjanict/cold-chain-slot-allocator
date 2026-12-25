@@ -31,13 +31,8 @@ export class DisruptionsService {
     private readonly rescuePlanner: RescuePlannerService,
   ) {}
 
-  /**
-   * Deduplicated IoT temperature webhook.
-   * Uses UNIQUE(provider, external_event_id) in webhook_events table so retry
-   * storms never create duplicate disruptions or duplicate rescue plans.
-   */
   async handleIotTemperatureWebhook(dto: IotTemperatureWebhookDto) {
-    // 1. Atomic webhook deduplication via INSERT ... ON CONFLICT DO NOTHING
+
     const existingOrNew = await this.prisma.$transaction(async (tx) => {
       const inserted = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
         INSERT INTO webhook_events (id, provider, external_event_id, event_type, payload, status, created_at)
@@ -102,7 +97,6 @@ export class DisruptionsService {
       throw new NotFoundException(`Truck ${dto.truckId} not found`);
     }
 
-    // Determine if reading breaches compartment or carried cargo limits
     const matchedComp = dto.compartment
       ? truck.compartments.find((c) => c.label === dto.compartment)
       : truck.compartments[0];
@@ -135,7 +129,6 @@ export class DisruptionsService {
       };
     }
 
-    // Excursion detected -> register disruption & auto-generate rescue plan
     const created = await this.registerDisruptionInternal({
       truckId: dto.truckId,
       type: DisruptionType.TEMPERATURE_EXCURSION,
@@ -160,9 +153,6 @@ export class DisruptionsService {
     };
   }
 
-  /**
-   * Deduplicated trucking breakdown / cooling-failure webhook.
-   */
   async handleDisruptionWebhook(dto: TruckingDisruptionWebhookDto) {
     const existingOrNew = await this.prisma.$transaction(async (tx) => {
       const inserted = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
@@ -259,7 +249,6 @@ export class DisruptionsService {
       const affectedShipmentIds = [...new Set(activeAllocations.map((a) => a.shipmentId))];
       const affectedPallets = activeAllocations.reduce((sum, a) => sum + a.palletQuantity, 0);
 
-      // Mark truck & journeys disrupted, flag affected allocations & shipments
       await tx.truck.update({
         where: { id: params.truckId },
         data: {
@@ -354,7 +343,6 @@ export class DisruptionsService {
       return createdDisruption;
     }, INTERACTIVE_TX_OPTIONS);
 
-    // Automatically run deterministic filter + local AI ranking rescue planner
     let rescuePlan: unknown = null;
     try {
       rescuePlan = await this.rescuePlanner.generatePlanForDisruption(

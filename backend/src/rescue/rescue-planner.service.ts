@@ -16,12 +16,6 @@ export class RescuePlannerService {
     private readonly auditService: AuditService,
   ) {}
 
-  /**
-   * Generates a persisted RescuePlan for a disruption using:
-   * 1. Hard deterministic CandidateFilterService
-   * 2. Local AI-assisted CandidateRankingService
-   * 3. Full audit preservation of BOTH eligible and rejected candidates
-   */
   async generatePlanForDisruption(disruptionId: string, actorRef = 'rescue-planner') {
     const disruption = await this.prisma.disruption.findUnique({
       where: { id: disruptionId },
@@ -54,12 +48,10 @@ export class RescuePlannerService {
       throw new NotFoundException(`Disruption ${disruptionId} not found`);
     }
 
-    // Gather affected shipments from disrupted truck
     const affectedAllocations = disruption.truck.journeys.flatMap((j) =>
       j.bookingAllocations.map((a) => ({ ...a, route: j.route })),
     );
 
-    // If truck has active shipments, compute strictest temp & total pallets
     const firstShipment = affectedAllocations[0]?.shipment;
     const totalPallets =
       affectedAllocations.reduce((sum, a) => sum + a.palletQuantity, 0) ||
@@ -93,7 +85,6 @@ export class RescuePlannerService {
       coveredRouteSegmentsCount: 1,
     };
 
-    // Fetch all potentially relevant candidate journeys
     const candidateJourneys = await this.prisma.truckJourney.findMany({
       where: {
         truckId: { not: disruption.truckId },
@@ -106,17 +97,14 @@ export class RescuePlannerService {
       },
     });
 
-    // Stage 1: Deterministic filtering
     const evaluated = this.candidateFilter.evaluateCandidates({
       cargo,
       journeys: candidateJourneys,
     });
 
-    // Stage 2: Local AI-assisted ranking
     const ranked = this.candidateRanker.rankCandidates(evaluated);
     const best = ranked.find((c) => c.isEligible) ?? null;
 
-    // Build explanation (local deterministic + optional Ollama)
     const aiExplanation = await this.candidateRanker.buildExplanation({
       disruptionRef: disruption.referenceCode,
       totalPallets,

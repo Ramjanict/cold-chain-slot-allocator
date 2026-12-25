@@ -17,9 +17,6 @@ const numericField = (label: string, opts?: { min?: number; max?: number; intege
   return schema;
 };
 
-// ---------------------------------------------------------------------------
-// 1. Bookings Form
-// ---------------------------------------------------------------------------
 export const bookingZoneAllocationSchema = z
   .object({
     code: z.string().min(1, 'Zone code is required'),
@@ -60,9 +57,6 @@ export const bookingFormSchema = z
 
 export type BookingFormValues = z.infer<typeof bookingFormSchema>;
 
-// ---------------------------------------------------------------------------
-// 2. Register Truck Form
-// ---------------------------------------------------------------------------
 export const compartmentSchema = z
   .object({
     label: z
@@ -121,9 +115,6 @@ export const registerTruckSchema = z
 
 export type RegisterTruckValues = z.infer<typeof registerTruckSchema>;
 
-// ---------------------------------------------------------------------------
-// 3. Assign Journey Form
-// ---------------------------------------------------------------------------
 export const assignJourneySchema = z.object({
   truckId: z.string().min(1, 'Please select a truck'),
   routeId: z.string().min(1, 'Please select a route corridor'),
@@ -131,9 +122,6 @@ export const assignJourneySchema = z.object({
 
 export type AssignJourneyValues = z.infer<typeof assignJourneySchema>;
 
-// ---------------------------------------------------------------------------
-// 4. Create Route Corridor Form
-// ---------------------------------------------------------------------------
 export const routeSegmentSchema = z
   .object({
     fromHubId: z.string().min(1, 'Select origin hub'),
@@ -179,9 +167,6 @@ export const createRouteSchema = z
 
 export type CreateRouteValues = z.infer<typeof createRouteSchema>;
 
-// ---------------------------------------------------------------------------
-// 5. Create Hub Form
-// ---------------------------------------------------------------------------
 export const createHubSchema = z.object({
   code: z
     .string()
@@ -205,9 +190,6 @@ export const createHubSchema = z.object({
 
 export type CreateHubValues = z.infer<typeof createHubSchema>;
 
-// ---------------------------------------------------------------------------
-// 6. IoT Cooling Alert Webhook Form
-// ---------------------------------------------------------------------------
 export const iotAlertSchema = z.object({
   truckId: z.string().min(1, 'Please select a target truck'),
   temperatureC: numericField('Observed Temp (°C)', { min: -60, max: 80 }),
@@ -230,9 +212,6 @@ export const iotAlertSchema = z.object({
 
 export type IotAlertValues = z.infer<typeof iotAlertSchema>;
 
-// ---------------------------------------------------------------------------
-// 7. Dispatcher Decision Controls Form
-// ---------------------------------------------------------------------------
 export const dispatcherDecisionSchema = z.object({
   dispatcherRef: z
     .string()

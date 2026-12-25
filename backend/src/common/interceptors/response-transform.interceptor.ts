@@ -39,7 +39,6 @@ export class ResponseTransformInterceptor<T>
       map((payload: any) => {
         const statusCode = response.statusCode || 200;
 
-        // If a handler already returned an explicit envelope with { message, data }, preserve its dynamic message
         if (
           payload &&
           typeof payload === 'object' &&

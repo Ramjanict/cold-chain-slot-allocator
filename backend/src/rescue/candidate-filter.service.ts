@@ -40,11 +40,6 @@ export interface EvaluatedCandidate {
   rejectionReason: string | null;
 }
 
-/**
- * STAGE 1 OF RESCUE PLANNER: Hard Deterministic Candidate Filter.
- * Rejects any candidate truck/compartment violating temperature range containment,
- * route coverage, truck status, capacity, or cargo spoilage deadline.
- */
 @Injectable()
 export class CandidateFilterService {
   evaluateCandidates(params: {
@@ -78,7 +73,6 @@ export class CandidateFilterService {
         journey.truck.avgSpeedKmh,
       );
 
-      // Check route coverage (must cover origin -> destination)
       const orderedSegments = [...journey.route.segments].sort(
         (a, b) => a.sequence - b.sequence,
       );
@@ -97,7 +91,6 @@ export class CandidateFilterService {
         : [];
       const coveredSegmentIds = coveredSegments.map((s) => s.id);
 
-      // Group capacity buckets by compartment
       const byComp = new Map<string, typeof journey.capacityBuckets>();
       for (const b of journey.capacityBuckets) {
         const list = byComp.get(b.compartmentId) ?? [];

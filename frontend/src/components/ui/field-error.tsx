@@ -7,9 +7,6 @@ interface FieldErrorProps {
   className?: string;
 }
 
-/**
- * Shared accessible per-field validation error message for React Hook Form + Zod forms.
- */
 export function FieldError({ message, className }: FieldErrorProps) {
   if (!message) return null;
   return (

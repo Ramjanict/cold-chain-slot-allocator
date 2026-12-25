@@ -79,7 +79,6 @@ export function ZoneAllocationFields({
         </span>
       </div>
 
-      {/* Multi-select zone toggle cards */}
       <div className="grid grid-cols-2 gap-2">
         {availableZones.map((zone) => {
           const isSelected = allocations.some((a) => a.code === zone.code);
@@ -147,7 +146,6 @@ export function ZoneAllocationFields({
         })}
       </div>
 
-      {/* Per-zone temperature & pallet inputs */}
       <div className="space-y-2.5">
         {allocations.map((alloc, idx) => {
           const err = zoneErrors?.[idx];

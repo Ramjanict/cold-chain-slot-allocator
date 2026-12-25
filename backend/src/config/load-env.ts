@@ -1,11 +1,6 @@
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 
-/**
- * Lightweight zero-dependency .env loader so running `node dist/main.js`,
- * `npm run start:dev`, or `tsx prisma/seed.ts` outside Docker always loads
- * DATABASE_URL and other settings without overwriting existing OS env vars.
- */
 export function loadLocalEnv(): void {
   const candidates = [
     resolve(process.cwd(), '.env'),

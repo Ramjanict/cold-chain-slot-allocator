@@ -1,7 +1,3 @@
-/**
- * Bounded retry helper for PostgreSQL transient serialization/deadlock errors
- * (SQLSTATE 40001 serialization_failure, 40P01 deadlock_detected).
- */
 export async function withPgRetry<T>(
   operation: () => Promise<T>,
   maxAttempts = 4,

@@ -113,7 +113,6 @@ export class BookingsService {
         async (tx) => {
           let idemRecordId: string | null = null;
 
-          // 1. Atomic idempotency check (runs inside the SAME DB transaction!)
           if (idempotencyKey) {
             const acq = await this.idempotencyService.acquireOrReplay(tx, {
               scope,
@@ -130,7 +129,6 @@ export class BookingsService {
             idemRecordId = acq.recordId;
           }
 
-          // 2. Discover compatible capacity options & build allocation plan
           const legs: PlannedAllocationLeg[] = [];
           const allowSplit = dto.allowSplit ?? true;
 
@@ -160,9 +158,7 @@ export class BookingsService {
               legs.push({ option: matched, palletQuantity: reqLeg.palletQuantity });
             }
           } else {
-            // Track already-planned pallets per (journey, compartment) so multiple
-            // zone requests with overlapping ranges can never double-allocate capacity.
-            // Load active journeys & buckets ONCE inside the transaction.
+
             const optionsByZone = await this.capacityEngine.findCompatibleOptionsForRanges(
               {
                 originHubId: dto.originHubId,
@@ -224,8 +220,6 @@ export class BookingsService {
             }
           }
 
-          // 3. Merge duplicate (journeyId, compartmentId) legs before persisting
-          // while keeping segment bucket reservation totals exact.
           const mergedLegsMap = new Map<string, PlannedAllocationLeg>();
           for (const leg of legs) {
             const key = `${leg.option.journeyId}:${leg.option.compartmentId}`;
@@ -241,7 +235,6 @@ export class BookingsService {
           }
           const finalLegs = Array.from(mergedLegsMap.values());
 
-          // 4. Atomically lock (sorted UUID order) & reserve ALL buckets across ALL legs & zones
           const bucketRequests: BucketReservationRequest[] = [];
           for (const leg of finalLegs) {
             for (const bucketId of leg.option.bucketIds) {
@@ -254,7 +247,6 @@ export class BookingsService {
 
           await this.capacityEngine.reserveBucketsAtomically(tx, bucketRequests);
 
-          // 5. Persist Shipment + BookingAllocations + AllocationSegments
           const spoilageDeadline = dto.spoilageDeadlineAt
             ? new Date(dto.spoilageDeadlineAt)
             : new Date(Date.now() + 6 * 60 * 60 * 1000);
@@ -284,8 +276,6 @@ export class BookingsService {
             },
           });
 
-          // Bulk-insert allocations and segments in 2 flat SQL statements instead of
-          // N nested Prisma create + include round-trips per leg.
           const allocationRows = finalLegs.map((leg) => ({
             id: randomUUID(),
             shipmentId: shipment.id,
@@ -354,7 +344,6 @@ export class BookingsService {
             createdAt: shipment.createdAt,
           };
 
-          // 6. Write immutable audit log + transactional outbox events (batched)
           await this.auditService.recordAudit(
             {
               actorRef: dto.externalShipmentId ?? 'erp-api',
@@ -394,7 +383,6 @@ export class BookingsService {
             ],
           });
 
-          // 7. Save idempotency result atomically inside the same transaction
           if (idemRecordId) {
             await this.idempotencyService.complete(tx, {
               recordId: idemRecordId,

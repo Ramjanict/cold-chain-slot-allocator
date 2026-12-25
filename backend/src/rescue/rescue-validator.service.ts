@@ -10,11 +10,6 @@ export interface RescueValidationResult {
   segmentIds: string[];
 }
 
-/**
- * STAGE 3 OF RESCUE PLANNER: Non-Bypassable Deterministic Rescue Validator.
- * AI ranking can NEVER bypass this gate. Runs BOTH during plan creation AND
- * again inside the final dispatcher approval transaction (after row locking).
- */
 @Injectable()
 export class RescueValidatorService {
   async validateCandidateInTransaction(

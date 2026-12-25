@@ -7,13 +7,6 @@ export interface PlannedAllocationLeg {
   palletQuantity: number;
 }
 
-/**
- * Fill-First comparator for compatible trucks traveling the same route:
- * 1. Prefer trucks that already carry cargo over empty trucks (prevents 30%/30%/30% spread).
- * 2. Among partially-filled trucks, top off the highest-utilization (then least-remaining) truck first.
- * 3. Among empty trucks, pick sequentially by truck code (TRK-001 -> TRK-002 -> TRK-003).
- * 4. Tie-break by faster arrival, then compartment label.
- */
 export function compareFillFirst(a: CompatibleOption, b: CompatibleOption): number {
   const aUsed = Math.max(0, a.totalPallets - a.availablePallets);
   const bUsed = Math.max(0, b.totalPallets - b.availablePallets);
@@ -51,15 +44,7 @@ export function compareFillFirst(a: CompatibleOption, b: CompatibleOption): numb
 
 @Injectable()
 export class AllocationPlannerService {
-  /**
-   * Builds a Fill-First single-truck or multi-truck atomic split plan:
-   * - Always prioritizes finishing partially-filled compatible trucks on the same route
-   *   before opening an empty truck.
-   * - When allowSplit is true and the first truck cannot hold the entire shipment,
-   *   fills the first truck to 100% and spills remaining pallets to the next truck.
-   * - Throws InsufficientCapacityException when capacity is insufficient so PostgreSQL
-   *   rolls back the entire transaction atomically.
-   */
+
   planAllocation(params: {
     options: CompatibleOption[];
     requiredPallets: number;
@@ -85,7 +70,6 @@ export class AllocationPlannerService {
       );
     }
 
-    // 1. When splitting is disabled, assign the first Fill-First truck that fits the entire order.
     if (!allowSplit) {
       const singleFit = ordered.find((opt) => opt.availablePallets >= requiredPallets);
       if (!singleFit) {
@@ -100,7 +84,6 @@ export class AllocationPlannerService {
       return [{ option: singleFit, palletQuantity: requiredPallets }];
     }
 
-    // 2. When splitting is enabled, ensure combined capacity covers the full order before planning.
     const totalAvailable = ordered.reduce((sum, opt) => sum + opt.availablePallets, 0);
     if (totalAvailable < requiredPallets) {
       throw new InsufficientCapacityException(
@@ -109,7 +92,6 @@ export class AllocationPlannerService {
       );
     }
 
-    // 3. Fill the first truck completely, then spill the remainder to the next truck on the route.
     const legs: PlannedAllocationLeg[] = [];
     let remaining = requiredPallets;
 

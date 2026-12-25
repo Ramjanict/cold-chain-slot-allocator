@@ -1,40 +1,27 @@
--- CreateSchema
 CREATE SCHEMA IF NOT EXISTS "public";
 
--- CreateEnum
 CREATE TYPE "TruckStatus" AS ENUM ('ACTIVE', 'DISRUPTED', 'MAINTENANCE', 'INACTIVE');
 
--- CreateEnum
 CREATE TYPE "JourneyStatus" AS ENUM ('SCHEDULED', 'IN_TRANSIT', 'DISRUPTED', 'COMPLETED', 'CANCELLED');
 
--- CreateEnum
 CREATE TYPE "ShipmentStatus" AS ENUM ('CONFIRMED', 'IN_TRANSIT', 'AFFECTED', 'RESCUED', 'CANCELLED', 'FAILED');
 
--- CreateEnum
 CREATE TYPE "AllocationStatus" AS ENUM ('RESERVED', 'IN_TRANSIT', 'AFFECTED', 'RESCUED', 'RELEASED', 'CANCELLED');
 
--- CreateEnum
 CREATE TYPE "IdempotencyStatus" AS ENUM ('PROCESSING', 'COMPLETED', 'FAILED');
 
--- CreateEnum
 CREATE TYPE "WebhookStatus" AS ENUM ('RECEIVED', 'PROCESSED', 'FAILED');
 
--- CreateEnum
 CREATE TYPE "DisruptionType" AS ENUM ('COOLING_FAILURE', 'TEMPERATURE_EXCURSION', 'BREAKDOWN', 'TRAFFIC_DELAY');
 
--- CreateEnum
 CREATE TYPE "DisruptionSeverity" AS ENUM ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL');
 
--- CreateEnum
 CREATE TYPE "DisruptionStatus" AS ENUM ('OPEN', 'TRIAGING', 'RESCUE_PROPOSED', 'RESCUE_DISPATCHED', 'RESOLVED', 'CANCELLED');
 
--- CreateEnum
 CREATE TYPE "RescuePlanStatus" AS ENUM ('PENDING', 'APPROVED', 'DISPATCHED', 'REJECTED', 'SUPERSEDED');
 
--- CreateEnum
 CREATE TYPE "DispatchDecisionType" AS ENUM ('APPROVE', 'REJECT', 'OVERRIDE');
 
--- CreateTable
 CREATE TABLE "temperature_zones" (
     "id" UUID NOT NULL,
     "code" TEXT NOT NULL,
@@ -47,7 +34,6 @@ CREATE TABLE "temperature_zones" (
     CONSTRAINT "temperature_zones_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "trucks" (
     "id" UUID NOT NULL,
     "registration_number" TEXT NOT NULL,
@@ -63,7 +49,6 @@ CREATE TABLE "trucks" (
     CONSTRAINT "trucks_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "truck_compartments" (
     "id" UUID NOT NULL,
     "truck_id" UUID NOT NULL,
@@ -77,7 +62,6 @@ CREATE TABLE "truck_compartments" (
     CONSTRAINT "truck_compartments_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "hubs" (
     "id" UUID NOT NULL,
     "code" TEXT NOT NULL,
@@ -90,7 +74,6 @@ CREATE TABLE "hubs" (
     CONSTRAINT "hubs_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "routes" (
     "id" UUID NOT NULL,
     "code" TEXT NOT NULL,
@@ -103,7 +86,6 @@ CREATE TABLE "routes" (
     CONSTRAINT "routes_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "route_segments" (
     "id" UUID NOT NULL,
     "route_id" UUID NOT NULL,
@@ -117,7 +99,6 @@ CREATE TABLE "route_segments" (
     CONSTRAINT "route_segments_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "truck_journeys" (
     "id" UUID NOT NULL,
     "truck_id" UUID NOT NULL,
@@ -132,7 +113,6 @@ CREATE TABLE "truck_journeys" (
     CONSTRAINT "truck_journeys_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "capacity_buckets" (
     "id" UUID NOT NULL,
     "journey_id" UUID NOT NULL,
@@ -146,7 +126,6 @@ CREATE TABLE "capacity_buckets" (
     CONSTRAINT "capacity_buckets_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "shipments" (
     "id" UUID NOT NULL,
     "external_shipment_id" TEXT,
@@ -168,7 +147,6 @@ CREATE TABLE "shipments" (
     CONSTRAINT "shipments_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "booking_allocations" (
     "id" UUID NOT NULL,
     "shipment_id" UUID NOT NULL,
@@ -183,7 +161,6 @@ CREATE TABLE "booking_allocations" (
     CONSTRAINT "booking_allocations_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "booking_allocation_segments" (
     "id" UUID NOT NULL,
     "allocation_id" UUID NOT NULL,
@@ -194,7 +171,6 @@ CREATE TABLE "booking_allocation_segments" (
     CONSTRAINT "booking_allocation_segments_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "idempotency_keys" (
     "id" UUID NOT NULL,
     "scope" TEXT NOT NULL,
@@ -209,7 +185,6 @@ CREATE TABLE "idempotency_keys" (
     CONSTRAINT "idempotency_keys_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "webhook_events" (
     "id" UUID NOT NULL,
     "provider" TEXT NOT NULL,
@@ -225,7 +200,6 @@ CREATE TABLE "webhook_events" (
     CONSTRAINT "webhook_events_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "temperature_readings" (
     "id" UUID NOT NULL,
     "truck_id" UUID NOT NULL,
@@ -239,7 +213,6 @@ CREATE TABLE "temperature_readings" (
     CONSTRAINT "temperature_readings_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "disruptions" (
     "id" UUID NOT NULL,
     "reference_code" TEXT NOT NULL,
@@ -262,7 +235,6 @@ CREATE TABLE "disruptions" (
     CONSTRAINT "disruptions_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "rescue_plans" (
     "id" UUID NOT NULL,
     "disruption_id" UUID NOT NULL,
@@ -278,7 +250,6 @@ CREATE TABLE "rescue_plans" (
     CONSTRAINT "rescue_plans_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "rescue_candidates" (
     "id" UUID NOT NULL,
     "rescue_plan_id" UUID NOT NULL,
@@ -305,7 +276,6 @@ CREATE TABLE "rescue_candidates" (
     CONSTRAINT "rescue_candidates_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "rescue_allocations" (
     "id" UUID NOT NULL,
     "rescue_plan_id" UUID NOT NULL,
@@ -319,7 +289,6 @@ CREATE TABLE "rescue_allocations" (
     CONSTRAINT "rescue_allocations_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "dispatch_decisions" (
     "id" UUID NOT NULL,
     "rescue_plan_id" UUID NOT NULL,
@@ -336,7 +305,6 @@ CREATE TABLE "dispatch_decisions" (
     CONSTRAINT "dispatch_decisions_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "audit_logs" (
     "id" UUID NOT NULL,
     "actor_ref" TEXT NOT NULL,
@@ -349,7 +317,6 @@ CREATE TABLE "audit_logs" (
     CONSTRAINT "audit_logs_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "outbox_events" (
     "id" UUID NOT NULL,
     "event_type" TEXT NOT NULL,
@@ -363,224 +330,148 @@ CREATE TABLE "outbox_events" (
     CONSTRAINT "outbox_events_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
 CREATE UNIQUE INDEX "temperature_zones_code_key" ON "temperature_zones"("code");
 
--- CreateIndex
 CREATE UNIQUE INDEX "trucks_registration_number_key" ON "trucks"("registration_number");
 
--- CreateIndex
 CREATE UNIQUE INDEX "trucks_code_key" ON "trucks"("code");
 
--- CreateIndex
 CREATE INDEX "truck_compartments_truck_id_idx" ON "truck_compartments"("truck_id");
 
--- CreateIndex
 CREATE INDEX "truck_compartments_zone_id_idx" ON "truck_compartments"("zone_id");
 
--- CreateIndex
 CREATE UNIQUE INDEX "truck_compartments_truck_id_label_key" ON "truck_compartments"("truck_id", "label");
 
--- CreateIndex
 CREATE UNIQUE INDEX "hubs_code_key" ON "hubs"("code");
 
--- CreateIndex
 CREATE UNIQUE INDEX "routes_code_key" ON "routes"("code");
 
--- CreateIndex
 CREATE INDEX "route_segments_from_hub_id_to_hub_id_idx" ON "route_segments"("from_hub_id", "to_hub_id");
 
--- CreateIndex
 CREATE UNIQUE INDEX "route_segments_route_id_sequence_key" ON "route_segments"("route_id", "sequence");
 
--- CreateIndex
 CREATE INDEX "truck_journeys_truck_id_status_idx" ON "truck_journeys"("truck_id", "status");
 
--- CreateIndex
 CREATE INDEX "truck_journeys_route_id_status_idx" ON "truck_journeys"("route_id", "status");
 
--- CreateIndex
 CREATE INDEX "capacity_buckets_route_segment_id_compartment_id_idx" ON "capacity_buckets"("route_segment_id", "compartment_id");
 
--- CreateIndex
 CREATE INDEX "capacity_buckets_journey_id_idx" ON "capacity_buckets"("journey_id");
 
--- CreateIndex
 CREATE UNIQUE INDEX "capacity_buckets_journey_id_route_segment_id_compartment_id_key" ON "capacity_buckets"("journey_id", "route_segment_id", "compartment_id");
 
--- CreateIndex
 CREATE UNIQUE INDEX "shipments_external_shipment_id_key" ON "shipments"("external_shipment_id");
 
--- CreateIndex
 CREATE UNIQUE INDEX "shipments_reference_code_key" ON "shipments"("reference_code");
 
--- CreateIndex
 CREATE INDEX "shipments_status_idx" ON "shipments"("status");
 
--- CreateIndex
 CREATE INDEX "shipments_origin_hub_id_destination_hub_id_idx" ON "shipments"("origin_hub_id", "destination_hub_id");
 
--- CreateIndex
 CREATE INDEX "booking_allocations_shipment_id_idx" ON "booking_allocations"("shipment_id");
 
--- CreateIndex
 CREATE INDEX "booking_allocations_journey_id_status_idx" ON "booking_allocations"("journey_id", "status");
 
--- CreateIndex
 CREATE INDEX "booking_allocation_segments_capacity_bucket_id_idx" ON "booking_allocation_segments"("capacity_bucket_id");
 
--- CreateIndex
 CREATE UNIQUE INDEX "booking_allocation_segments_allocation_id_capacity_bucket_i_key" ON "booking_allocation_segments"("allocation_id", "capacity_bucket_id");
 
--- CreateIndex
 CREATE UNIQUE INDEX "idempotency_keys_scope_key_key" ON "idempotency_keys"("scope", "key");
 
--- CreateIndex
 CREATE UNIQUE INDEX "webhook_events_provider_external_event_id_key" ON "webhook_events"("provider", "external_event_id");
 
--- CreateIndex
 CREATE INDEX "temperature_readings_truck_id_recorded_at_idx" ON "temperature_readings"("truck_id", "recorded_at");
 
--- CreateIndex
 CREATE UNIQUE INDEX "disruptions_reference_code_key" ON "disruptions"("reference_code");
 
--- CreateIndex
 CREATE INDEX "disruptions_truck_id_status_idx" ON "disruptions"("truck_id", "status");
 
--- CreateIndex
 CREATE INDEX "disruptions_status_idx" ON "disruptions"("status");
 
--- CreateIndex
 CREATE UNIQUE INDEX "rescue_plans_reference_code_key" ON "rescue_plans"("reference_code");
 
--- CreateIndex
 CREATE INDEX "rescue_plans_disruption_id_status_idx" ON "rescue_plans"("disruption_id", "status");
 
--- CreateIndex
 CREATE INDEX "rescue_candidates_rescue_plan_id_is_eligible_idx" ON "rescue_candidates"("rescue_plan_id", "is_eligible");
 
--- CreateIndex
 CREATE INDEX "rescue_allocations_rescue_plan_id_idx" ON "rescue_allocations"("rescue_plan_id");
 
--- CreateIndex
 CREATE INDEX "dispatch_decisions_disruption_id_created_at_idx" ON "dispatch_decisions"("disruption_id", "created_at");
 
--- CreateIndex
 CREATE INDEX "audit_logs_entity_type_entity_id_idx" ON "audit_logs"("entity_type", "entity_id");
 
--- CreateIndex
 CREATE INDEX "audit_logs_created_at_idx" ON "audit_logs"("created_at");
 
--- CreateIndex
 CREATE INDEX "outbox_events_published_at_created_at_idx" ON "outbox_events"("published_at", "created_at");
 
--- AddForeignKey
 ALTER TABLE "truck_compartments" ADD CONSTRAINT "truck_compartments_truck_id_fkey" FOREIGN KEY ("truck_id") REFERENCES "trucks"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "truck_compartments" ADD CONSTRAINT "truck_compartments_zone_id_fkey" FOREIGN KEY ("zone_id") REFERENCES "temperature_zones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "routes" ADD CONSTRAINT "routes_origin_hub_id_fkey" FOREIGN KEY ("origin_hub_id") REFERENCES "hubs"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "routes" ADD CONSTRAINT "routes_destination_hub_id_fkey" FOREIGN KEY ("destination_hub_id") REFERENCES "hubs"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "route_segments" ADD CONSTRAINT "route_segments_route_id_fkey" FOREIGN KEY ("route_id") REFERENCES "routes"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "route_segments" ADD CONSTRAINT "route_segments_from_hub_id_fkey" FOREIGN KEY ("from_hub_id") REFERENCES "hubs"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "route_segments" ADD CONSTRAINT "route_segments_to_hub_id_fkey" FOREIGN KEY ("to_hub_id") REFERENCES "hubs"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "truck_journeys" ADD CONSTRAINT "truck_journeys_truck_id_fkey" FOREIGN KEY ("truck_id") REFERENCES "trucks"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "truck_journeys" ADD CONSTRAINT "truck_journeys_route_id_fkey" FOREIGN KEY ("route_id") REFERENCES "routes"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "capacity_buckets" ADD CONSTRAINT "capacity_buckets_journey_id_fkey" FOREIGN KEY ("journey_id") REFERENCES "truck_journeys"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "capacity_buckets" ADD CONSTRAINT "capacity_buckets_route_segment_id_fkey" FOREIGN KEY ("route_segment_id") REFERENCES "route_segments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "capacity_buckets" ADD CONSTRAINT "capacity_buckets_compartment_id_fkey" FOREIGN KEY ("compartment_id") REFERENCES "truck_compartments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "shipments" ADD CONSTRAINT "shipments_origin_hub_id_fkey" FOREIGN KEY ("origin_hub_id") REFERENCES "hubs"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "shipments" ADD CONSTRAINT "shipments_destination_hub_id_fkey" FOREIGN KEY ("destination_hub_id") REFERENCES "hubs"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "booking_allocations" ADD CONSTRAINT "booking_allocations_shipment_id_fkey" FOREIGN KEY ("shipment_id") REFERENCES "shipments"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "booking_allocations" ADD CONSTRAINT "booking_allocations_journey_id_fkey" FOREIGN KEY ("journey_id") REFERENCES "truck_journeys"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "booking_allocations" ADD CONSTRAINT "booking_allocations_compartment_id_fkey" FOREIGN KEY ("compartment_id") REFERENCES "truck_compartments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "booking_allocation_segments" ADD CONSTRAINT "booking_allocation_segments_allocation_id_fkey" FOREIGN KEY ("allocation_id") REFERENCES "booking_allocations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "booking_allocation_segments" ADD CONSTRAINT "booking_allocation_segments_route_segment_id_fkey" FOREIGN KEY ("route_segment_id") REFERENCES "route_segments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "booking_allocation_segments" ADD CONSTRAINT "booking_allocation_segments_capacity_bucket_id_fkey" FOREIGN KEY ("capacity_bucket_id") REFERENCES "capacity_buckets"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "temperature_readings" ADD CONSTRAINT "temperature_readings_truck_id_fkey" FOREIGN KEY ("truck_id") REFERENCES "trucks"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "disruptions" ADD CONSTRAINT "disruptions_truck_id_fkey" FOREIGN KEY ("truck_id") REFERENCES "trucks"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "rescue_plans" ADD CONSTRAINT "rescue_plans_disruption_id_fkey" FOREIGN KEY ("disruption_id") REFERENCES "disruptions"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "rescue_candidates" ADD CONSTRAINT "rescue_candidates_rescue_plan_id_fkey" FOREIGN KEY ("rescue_plan_id") REFERENCES "rescue_plans"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "rescue_candidates" ADD CONSTRAINT "rescue_candidates_truck_id_fkey" FOREIGN KEY ("truck_id") REFERENCES "trucks"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "rescue_candidates" ADD CONSTRAINT "rescue_candidates_compartment_id_fkey" FOREIGN KEY ("compartment_id") REFERENCES "truck_compartments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "rescue_allocations" ADD CONSTRAINT "rescue_allocations_rescue_plan_id_fkey" FOREIGN KEY ("rescue_plan_id") REFERENCES "rescue_plans"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "rescue_allocations" ADD CONSTRAINT "rescue_allocations_shipment_id_fkey" FOREIGN KEY ("shipment_id") REFERENCES "shipments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "rescue_allocations" ADD CONSTRAINT "rescue_allocations_truck_id_fkey" FOREIGN KEY ("truck_id") REFERENCES "trucks"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "rescue_allocations" ADD CONSTRAINT "rescue_allocations_journey_id_fkey" FOREIGN KEY ("journey_id") REFERENCES "truck_journeys"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "rescue_allocations" ADD CONSTRAINT "rescue_allocations_compartment_id_fkey" FOREIGN KEY ("compartment_id") REFERENCES "truck_compartments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "dispatch_decisions" ADD CONSTRAINT "dispatch_decisions_rescue_plan_id_fkey" FOREIGN KEY ("rescue_plan_id") REFERENCES "rescue_plans"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-
--- ============================================================================
--- CUSTOM POSTGRESQL CONCURRENCY & SAFETY INVARIANTS
--- ============================================================================
-
--- Ensure capacity buckets can never oversell or go negative
 ALTER TABLE "capacity_buckets"
   ADD CONSTRAINT "chk_capacity_buckets_bounds"
   CHECK ("reserved_pallets" >= 0 AND "reserved_pallets" <= "total_pallets");
 
--- Ensure valid temperature intervals everywhere
 ALTER TABLE "temperature_zones"
   ADD CONSTRAINT "chk_temperature_zones_range"
   CHECK ("min_temp_c" <= "max_temp_c");
@@ -593,7 +484,6 @@ ALTER TABLE "shipments"
   ADD CONSTRAINT "chk_shipments_temp_range"
   CHECK ("temp_min_c" <= "temp_max_c");
 
--- Ensure positive pallet quantities
 ALTER TABLE "truck_compartments"
   ADD CONSTRAINT "chk_truck_compartments_positive_capacity"
   CHECK ("pallet_capacity" > 0);
@@ -602,7 +492,6 @@ ALTER TABLE "shipments"
   ADD CONSTRAINT "chk_shipments_positive_pallets"
   CHECK ("pallet_quantity" > 0);
 
--- Guarantee at MOST ONE approved/dispatched rescue plan per disruption
 CREATE UNIQUE INDEX "one_active_rescue_per_disruption"
   ON "rescue_plans" ("disruption_id")
   WHERE "status" IN ('APPROVED', 'DISPATCHED');

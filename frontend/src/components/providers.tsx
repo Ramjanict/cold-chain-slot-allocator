@@ -46,7 +46,6 @@ function SocketBridge() {
     socket.on('coldchain.event', (evt: LiveStreamEvent) => {
       store.dispatch(pushEvent(evt));
 
-      // Keep Redux RTK Query cache synced automatically on live backend events
       store.dispatch(
         coldChainApi.util.invalidateTags([
           'Trucks',

@@ -40,13 +40,12 @@ export const coldChainApi = createApi({
     'Outbox',
   ],
   endpoints: (builder) => ({
-    // Health
+
     getHealth: builder.query<ApiEnvelope<HealthData>, void>({
       query: () => '/health',
       providesTags: ['Health'],
     }),
 
-    // Fleet & Temperature Zones
     getZones: builder.query<ApiEnvelope<TemperatureZone[]>, void>({
       query: () => '/fleet/zones',
       providesTags: ['Zones'],
@@ -102,7 +101,6 @@ export const coldChainApi = createApi({
       invalidatesTags: ['Trucks', 'Journeys', 'Capacity', 'Audit', 'Outbox'],
     }),
 
-    // Hubs, Routes & Journeys
     getHubs: builder.query<ApiEnvelope<Hub[]>, void>({
       query: () => '/routes/hubs',
       providesTags: ['Hubs'],
@@ -162,7 +160,6 @@ export const coldChainApi = createApi({
       invalidatesTags: ['Journeys', 'Trucks', 'Capacity', 'Audit'],
     }),
 
-    // Capacity Engine
     getCapacityAvailability: builder.query<
       ApiEnvelope<CapacityMatrixRow[]>,
       void
@@ -193,7 +190,6 @@ export const coldChainApi = createApi({
       providesTags: (_res, _err, id) => [{ type: 'Capacity', id }],
     }),
 
-    // Bookings
     getBookings: builder.query<ApiEnvelope<Shipment[]>, void>({
       query: () => '/bookings',
       providesTags: ['Bookings'],
@@ -214,7 +210,6 @@ export const coldChainApi = createApi({
       invalidatesTags: ['Bookings', 'Capacity', 'Trucks', 'Audit', 'Outbox'],
     }),
 
-    // Disruptions & Webhooks
     getDisruptions: builder.query<ApiEnvelope<Disruption[]>, void>({
       query: () => '/disruptions',
       providesTags: ['Disruptions'],
@@ -235,7 +230,6 @@ export const coldChainApi = createApi({
       providesTags: (_res, _err, id) => [{ type: 'RescuePlans', id }],
     }),
 
-    // Audit & Outbox
     getAuditLogs: builder.query<
       ApiEnvelope<AuditLogEntry[]>,
       { entityType?: string; action?: string; limit?: number } | void

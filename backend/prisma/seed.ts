@@ -16,7 +16,6 @@ import {
   WebhookStatus,
 } from '@prisma/client';
 
-// Load local .env if present (safe no-op inside Docker where env vars are injected)
 const envPath = resolve(process.cwd(), '.env');
 if (!process.env.DATABASE_URL && existsSync(envPath)) {
   for (const line of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
@@ -86,10 +85,6 @@ async function ensureBucketsForJourney(journeyId: string, routeId: string, truck
   await prisma.capacityBucket.createMany({ data, skipDuplicates: true });
 }
 
-/**
- * Recalculates reserved_pallets strictly from active BookingAllocations for a journey+compartment.
- * Guarantees 100% consistency with CHECK (0 <= reserved_pallets <= total_pallets).
- */
 async function syncBucketReservations() {
   const allBuckets = await prisma.capacityBucket.findMany({
     include: {
@@ -122,9 +117,6 @@ async function syncBucketReservations() {
 async function main() {
   console.log('Seeding full Cold-Chain showcase dataset (idempotent)...');
 
-  // =========================================================================
-  // 1. TEMPERATURE ZONES (3)
-  // =========================================================================
   const frozen = await prisma.temperatureZone.upsert({
     where: { code: 'FROZEN' },
     update: {},
@@ -161,9 +153,6 @@ async function main() {
     },
   });
 
-  // =========================================================================
-  // 2. REGIONAL HUBS (6)
-  // =========================================================================
   const hubDefs = [
     { code: 'DHK', name: 'Dhaka Central Cold Hub', city: 'Dhaka', latitude: 23.8103, longitude: 90.4125 },
     { code: 'CML', name: 'Cumilla Transit Hub', city: 'Cumilla', latitude: 23.4607, longitude: 91.1809 },
@@ -183,9 +172,6 @@ async function main() {
     hubs.set(h.code, rec);
   }
 
-  // =========================================================================
-  // 3. MULTI-SEGMENT ROUTES (3)
-  // =========================================================================
   const routeDhkCtg = await prisma.route.upsert({
     where: { code: 'DHK-CTG' },
     update: {},
@@ -242,9 +228,6 @@ async function main() {
     include: { segments: { orderBy: { sequence: 'asc' } } },
   });
 
-  // =========================================================================
-  // 4. REFRIGERATED FLEET (7 trucks across all 3 corridors)
-  // =========================================================================
   const truckSpecs = [
     {
       code: 'TRK-001',
@@ -345,7 +328,7 @@ async function main() {
 
   const trucks = new Map<string, any>();
   const journeys = new Map<string, any>();
-  const comps = new Map<string, any>(); // key: `${truckCode}:${label}`
+  const comps = new Map<string, any>();
 
   for (const spec of truckSpecs) {
     let truck = await prisma.truck.findUnique({ where: { code: spec.code } });
@@ -362,7 +345,7 @@ async function main() {
         },
       });
     } else if (spec.code === 'TRK-001' && truck.status !== TruckStatus.DISRUPTED) {
-      // Ensure TRK-001 stays in showcase disrupted state ONLY if DSR-SEED-001 isn't already resolved
+
       const existingDsr1 = await prisma.disruption.findUnique({
         where: { referenceCode: 'DSR-SEED-001' },
       });
@@ -413,7 +396,6 @@ async function main() {
     journeys.set(spec.code, journey);
   }
 
-  // Helper to create an idempotent shipment with one or more allocation legs
   async function ensureShipment(input: {
     referenceCode: string;
     externalShipmentId: string;
@@ -440,7 +422,7 @@ async function main() {
       where: { referenceCode: input.referenceCode },
     });
     if (existing) {
-      // Keep SHP-SEED-VAC1 flagged AFFECTED if DSR-SEED-001 is still awaiting rescue
+
       if (input.referenceCode === 'SHP-SEED-VAC1') {
         const dsr1 = await prisma.disruption.findUnique({
           where: { referenceCode: 'DSR-SEED-001' },
@@ -508,9 +490,6 @@ async function main() {
     });
   }
 
-  // =========================================================================
-  // 5. SHIPMENTS & SPLIT ALLOCATIONS (8 rich shipments across ALL statuses)
-  // =========================================================================
   const shpVac1 = await ensureShipment({
     referenceCode: 'SHP-SEED-VAC1',
     externalShipmentId: 'ERP-SEED-VAC-001',
@@ -529,7 +508,6 @@ async function main() {
     ],
   });
 
-  // Real multi-truck atomic split shipment: 3p on TRK-002 + 5p on TRK-003 (leaves 11p & 13p free!)
   const shpSpl1 = await ensureShipment({
     referenceCode: 'SHP-SEED-SPL1',
     externalShipmentId: 'ERP-SEED-SPL-002',
@@ -603,7 +581,6 @@ async function main() {
     ],
   });
 
-  // Historical RESCUED shipment showing RELEASED original leg + active isRescue: true leg
   const shpBio1 = await ensureShipment({
     referenceCode: 'SHP-SEED-BIO1',
     externalShipmentId: 'ERP-SEED-BIO-006',
@@ -643,9 +620,6 @@ async function main() {
 
   await syncBucketReservations();
 
-  // =========================================================================
-  // 6. TEMPERATURE READINGS (10 telemetry samples including excursion spike)
-  // =========================================================================
   const existingReadingsCount = await prisma.temperatureReading.count();
   if (existingReadingsCount === 0) {
     await prisma.temperatureReading.createMany({
@@ -664,9 +638,6 @@ async function main() {
     });
   }
 
-  // =========================================================================
-  // 7. DISRUPTIONS (1 ACTIVE awaiting HR approval + 1 RESOLVED historical)
-  // =========================================================================
   let dsr1 = await prisma.disruption.findUnique({ where: { referenceCode: 'DSR-SEED-001' } });
   if (!dsr1) {
     dsr1 = await prisma.disruption.create({
@@ -811,7 +782,6 @@ async function main() {
     });
   }
 
-  // Historical resolved disruption with DISPATCHED rescue plan, SUPERSEDED peer, and DispatchDecision
   let dsr2 = await prisma.disruption.findUnique({ where: { referenceCode: 'DSR-SEED-002' } });
   if (!dsr2) {
     dsr2 = await prisma.disruption.create({
@@ -900,7 +870,6 @@ async function main() {
     });
   }
 
-  // Competing superseded plan for DSR-SEED-002 (shows partial unique index safety!)
   const rpl2b = await prisma.rescuePlan.findUnique({ where: { referenceCode: 'RPL-SEED-002B' } });
   if (!rpl2b) {
     await prisma.rescuePlan.create({
@@ -917,9 +886,6 @@ async function main() {
     });
   }
 
-  // =========================================================================
-  // 8. IDEMPOTENCY KEYS & WEBHOOK EVENTS (deduplication tables populated)
-  // =========================================================================
   const idemSamples = [
     {
       scope: 'POST:/api/v1/bookings',
@@ -999,9 +965,6 @@ async function main() {
     });
   }
 
-  // =========================================================================
-  // 9. IMMUTABLE AUDIT LOGS (10 rich operational records)
-  // =========================================================================
   const existingAudits = await prisma.auditLog.count();
   if (existingAudits === 0) {
     await prisma.auditLog.createMany({
@@ -1090,9 +1053,6 @@ async function main() {
     });
   }
 
-  // =========================================================================
-  // 10. TRANSACTIONAL OUTBOX EVENTS (mix of PUBLISHED and PENDING)
-  // =========================================================================
   const existingOutbox = await prisma.outboxEvent.count();
   if (existingOutbox === 0) {
     await prisma.outboxEvent.createMany({

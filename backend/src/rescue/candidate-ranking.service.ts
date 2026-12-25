@@ -10,13 +10,6 @@ export interface RankedCandidate extends EvaluatedCandidate {
   rationale: string;
 }
 
-/**
- * STAGE 2 OF RESCUE PLANNER: Local AI-Assisted Weighted Ranking Engine.
- * Zero paid API keys required. Optionally enriches narrative explanations
- * through local Ollama if OLLAMA_ENABLED=true and reachable.
- *
- * Score = 0.45 * ETA_score + 0.30 * Capacity_fit + 0.25 * Route_proximity
- */
 @Injectable()
 export class CandidateRankingService {
   private readonly logger = new Logger(CandidateRankingService.name);
@@ -36,18 +29,15 @@ export class CandidateRankingService {
         };
       }
 
-      // ETA score: higher margin before spoilage deadline => higher score (0-100)
       const safeMarginRatio = Math.max(
         0,
         (c.safeWindowMin - c.estimatedArrivalMin) / Math.max(c.safeWindowMin, 1),
       );
       const etaScore = this.round2(Math.min(100, 40 + safeMarginRatio * 60));
 
-      // Capacity fit score: snug fit avoids wasting huge blocks needed by other emergencies
       const utilizationRatio = c.requiredPallets / Math.max(c.availablePallets, 1);
       const capacityScore = this.round2(Math.min(100, 50 + utilizationRatio * 50));
 
-      // Route proximity score: closer truck scores higher (0 km -> 100, 200+ km -> ~20)
       const routeScore = this.round2(Math.max(15, 100 - (c.distanceKm / 200) * 80));
 
       const totalScore = this.round2(
@@ -70,7 +60,6 @@ export class CandidateRankingService {
       };
     });
 
-    // Eligible first (sorted by totalScore desc), then ineligible (sorted by distance asc)
     ranked.sort((a, b) => {
       if (a.isEligible !== b.isEligible) return a.isEligible ? -1 : 1;
       if (a.isEligible && b.isEligible) {
@@ -82,10 +71,6 @@ export class CandidateRankingService {
     return ranked;
   }
 
-  /**
-   * Builds a human-readable AI summary locally, with optional Ollama enrichment.
-   * Note: This text is strictly advisory; hard validation is ALWAYS deterministic.
-   */
   async buildExplanation(params: {
     disruptionRef: string;
     totalPallets: number;

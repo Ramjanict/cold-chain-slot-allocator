@@ -76,7 +76,7 @@ export function DataTablePagination({
         className,
       )}
     >
-      {/* Left: Range summary + optional page size selector */}
+
       <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
         <span className="tabular-nums whitespace-nowrap">
           {compact ? (
@@ -119,7 +119,6 @@ export function DataTablePagination({
         )}
       </div>
 
-      {/* Right: Numbered pill pagination controls */}
       <div className="flex items-center gap-1">
         {showJumpEnds && (
           <Button

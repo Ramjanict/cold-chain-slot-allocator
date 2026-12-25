@@ -14,9 +14,6 @@ interface ExportJsonButtonProps {
   className?: string;
 }
 
-/**
- * Small isolated Client Component for exporting JSON snapshots from Server or Client views.
- */
 export function ExportJsonButton({
   label = 'Export Report',
   filenamePrefix,

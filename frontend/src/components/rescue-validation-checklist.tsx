@@ -8,9 +8,6 @@ interface RescueValidationChecklistProps {
   emptyMessage?: string;
 }
 
-/**
- * Shared pure Server Component displaying deterministic rescue validation gates.
- */
 export function RescueValidationChecklist({
   checks,
   hasEligible,

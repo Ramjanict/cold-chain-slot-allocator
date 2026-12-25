@@ -61,10 +61,6 @@ export interface KpiSparkCardProps {
   gradientId: string;
 }
 
-/**
- * Server Component card layout that delegates only the interactive Recharts sparkline
- * to the isolated `KpiSparkline` Client Component.
- */
 export function KpiSparkCard({
   label,
   value,

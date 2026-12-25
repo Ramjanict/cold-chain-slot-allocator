@@ -11,10 +11,6 @@ import type {
   Truck,
 } from '@/lib/types';
 
-/**
- * Server-only data fetching layer for Next.js Server Components.
- * Do NOT import this module from any `'use client'` file.
- */
 const SERVER_API_BASE_URL =
   process.env.INTERNAL_API_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
@@ -38,8 +34,7 @@ async function fetchServerData<T>(path: string, fallback: T): Promise<T> {
     const json = (await res.json()) as Partial<ApiEnvelope<T>>;
     return (json?.data ?? fallback) as T;
   } catch {
-    // Allow routes to render cleanly even when the backend is starting up or offline.
-    // Client-side RTK Query hooks will continue syncing live data once reachable.
+
     return fallback;
   } finally {
     clearTimeout(timeout);

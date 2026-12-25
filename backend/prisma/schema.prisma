@@ -7,10 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ============================================================================
-// ENUMS
-// ============================================================================
-
 enum TruckStatus {
   ACTIVE
   DISRUPTED
@@ -92,10 +88,6 @@ enum DispatchDecisionType {
   REJECT
   OVERRIDE
 }
-
-// ============================================================================
-// FLEET, TEMPERATURE ZONES & ROUTES
-// ============================================================================
 
 model TemperatureZone {
   id          String   @id @default(uuid()) @db.Uuid
@@ -235,10 +227,6 @@ model TruckJourney {
   @@map("truck_journeys")
 }
 
-// ============================================================================
-// CAPACITY ENGINE (SINGLE SOURCE OF TRUTH)
-// ============================================================================
-
 model CapacityBucket {
   id              String   @id @default(uuid()) @db.Uuid
   journeyId       String   @map("journey_id") @db.Uuid
@@ -259,10 +247,6 @@ model CapacityBucket {
   @@index([journeyId])
   @@map("capacity_buckets")
 }
-
-// ============================================================================
-// BOOKINGS & ATOMIC SPLIT ALLOCATIONS
-// ============================================================================
 
 model Shipment {
   id                 String         @id @default(uuid()) @db.Uuid
@@ -329,10 +313,6 @@ model BookingAllocationSegment {
   @@map("booking_allocation_segments")
 }
 
-// ============================================================================
-// IDEMPOTENCY & WEBHOOK DEDUPLICATION
-// ============================================================================
-
 model IdempotencyKey {
   id             String            @id @default(uuid()) @db.Uuid
   scope          String
@@ -363,10 +343,6 @@ model WebhookEvent {
   @@unique([provider, externalEventId])
   @@map("webhook_events")
 }
-
-// ============================================================================
-// DISRUPTIONS, LOCAL AI RESCUE PLANNER & DISPATCHER OVERRIDES
-// ============================================================================
 
 model TemperatureReading {
   id           String   @id @default(uuid()) @db.Uuid
@@ -501,10 +477,6 @@ model DispatchDecision {
   @@index([disruptionId, createdAt])
   @@map("dispatch_decisions")
 }
-
-// ============================================================================
-// AUDIT LOG & TRANSACTIONAL OUTBOX
-// ============================================================================
 
 model AuditLog {
   id         String   @id @default(uuid()) @db.Uuid

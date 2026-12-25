@@ -5,15 +5,6 @@ import { AppModule } from '../src/app.module';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../src/database/prisma.service';
 
-/**
- * REAL POSTGRESQL CONCURRENCY & BUSINESS CORRECTNESS E2E SUITE
- * Covers all 4 core business problems mandated by the RajTech brief:
- *  1. Flash-surge overselling (50 concurrent requests for 1 remaining pallet)
- *  2. Atomic split-shipment success & full rollback on partial failure
- *  3. Duplicate ERP retries (same Idempotency-Key x5) & payload mismatch (409)
- *  4. Duplicate IoT temperature webhook storms -> single disruption
- *  5. Conflicting simultaneous dispatcher approvals -> 1 wins (200), 1 loses (409)
- */
 describe('Cold-Chain Concurrency & Resilience E2E (Real PostgreSQL)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -56,7 +47,6 @@ describe('Cold-Chain Concurrency & Resilience E2E (Real PostgreSQL)', () => {
     const comp = trk5!.compartments[0];
     const journey = trk5!.journeys[0];
 
-    // Force TRK-005 to have exactly 1 pallet left
     await prisma.capacityBucket.updateMany({
       where: { journeyId: journey.id, compartmentId: comp.id },
       data: { reservedPallets: comp.palletCapacity - 1 },
@@ -198,14 +188,12 @@ describe('Cold-Chain Concurrency & Resilience E2E (Real PostgreSQL)', () => {
     const planA = nonDupes[0].body.data.rescuePlan;
     expect(planA).toBeTruthy();
 
-    // Generate a competing rescue plan B at the same disruption
     const planBRes = await request(app.getHttpServer())
       .post(`/api/v1/disruptions/${disruption.id}/rescue-plans`)
       .send();
     expect(planBRes.status).toBe(201);
     const currentVersion = planBRes.body.data.disruptionVersion;
 
-    // Fire TWO simultaneous dispatcher approvals with the exact same version!
     const [dispA, dispB] = await Promise.all([
       request(app.getHttpServer())
         .post(`/api/v1/rescue-plans/${planA.id}/approve`)

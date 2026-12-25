@@ -4,9 +4,6 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 
-/**
- * Isolated Client Component for global command search routing in the top header.
- */
 export function HeaderSearch() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');

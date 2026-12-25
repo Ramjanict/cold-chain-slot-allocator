@@ -152,17 +152,6 @@ export class DispatchService {
     });
   }
 
-  /**
-   * Core conflict-free atomic dispatcher approval/override transaction:
-   * 1. SELECT ... FOR UPDATE on disruption row (serializes concurrent dispatchers)
-   * 2. Verify optimistic version (expectedVersion === disruption.version)
-   * 3. Verify plan is still PENDING & disruption is not already dispatched/resolved
-   * 4. Re-validate candidate via non-bypassable deterministic RescueValidatorService
-   * 5. Atomically reserve rescue capacity using shared CapacityEngineService
-   * 6. Atomically release disrupted truck capacity buckets
-   * 7. Mark winning plan DISPATCHED (backed by partial unique index!) & supersede peers
-   * 8. Increment disruption.version & persist immutable DispatchDecision + Audit + Outbox
-   */
   private async executeApprovalOrOverride(
     rescuePlanId: string,
     params: {
@@ -190,7 +179,6 @@ export class DispatchService {
             throw new NotFoundException(`RescuePlan ${rescuePlanId} not found`);
           }
 
-          // 1. Pessimistic lock on parent disruption row
           const lockedRows = await tx.$queryRaw<
             Array<{
               id: string;
@@ -210,7 +198,6 @@ export class DispatchService {
             throw new NotFoundException(`Disruption ${plan.disruptionId} not found`);
           }
 
-          // 2. Optimistic concurrency version check
           if (disruption.version !== params.expectedVersion) {
             throw new RescuePlanConflictException(
               'This disruption has already been resolved or modified by another dispatcher.',
@@ -222,7 +209,6 @@ export class DispatchService {
             );
           }
 
-          // 3. State guard
           if (
             disruption.status === DisruptionStatus.RESCUE_DISPATCHED ||
             disruption.status === DisruptionStatus.RESOLVED
@@ -251,7 +237,6 @@ export class DispatchService {
             );
           }
 
-          // Load affected allocations on disrupted truck
           const affectedAllocations = await tx.bookingAllocation.findMany({
             where: {
               journey: { truckId: disruption.truck_id },
@@ -271,7 +256,6 @@ export class DispatchService {
             plan.totalPallets;
           const firstShipment = affectedAllocations[0]?.shipment;
 
-          // 4. Hard deterministic revalidation inside the transaction
           if (firstShipment) {
             const strictestMin = Math.max(
               ...affectedAllocations.map((a) => a.shipment.tempMinC),
@@ -294,7 +278,6 @@ export class DispatchService {
             });
             this.rescueValidator.assertValid(validation);
 
-            // 5. Reserve rescue capacity using shared CapacityEngineService (sorted FOR UPDATE)
             const reserveReqs: BucketReservationRequest[] = validation.bucketIds.map(
               (bucketId) => ({
                 bucketId,
@@ -303,7 +286,6 @@ export class DispatchService {
             );
             await this.capacityEngine.reserveBucketsAtomically(tx, reserveReqs);
 
-            // 6. Release disrupted truck's reserved buckets atomically
             const releaseReqs: BucketReservationRequest[] = [];
             for (const alloc of affectedAllocations) {
               for (const seg of alloc.segments) {
@@ -315,7 +297,6 @@ export class DispatchService {
             }
             await this.capacityEngine.releaseBucketsAtomically(tx, releaseReqs);
 
-            // Mark old allocations released and create rescue allocations
             await tx.bookingAllocation.updateMany({
               where: { id: { in: affectedAllocations.map((a) => a.id) } },
               data: { status: AllocationStatus.RELEASED },
@@ -348,7 +329,6 @@ export class DispatchService {
             });
           }
 
-          // Update selected candidate marker if overridden
           if (params.overrideCandidateId && params.overrideCandidateId !== originalSelected?.id) {
             await tx.rescueCandidate.updateMany({
               where: { rescuePlanId },
@@ -360,7 +340,6 @@ export class DispatchService {
             });
           }
 
-          // 7. Mark winning plan DISPATCHED (enforced by partial unique index!) & supersede others
           await tx.rescuePlan.update({
             where: { id: rescuePlanId },
             data: { status: RescuePlanStatus.DISPATCHED },
@@ -375,7 +354,6 @@ export class DispatchService {
             data: { status: RescuePlanStatus.SUPERSEDED },
           });
 
-          // 8. Increment disruption version & record immutable decision + audit + outbox
           const updatedDisruption = await tx.disruption.update({
             where: { id: disruption.id },
             data: {
@@ -462,7 +440,7 @@ export class DispatchService {
         INTERACTIVE_TX_OPTIONS);
       });
     } catch (err) {
-      // Log conflicted attempts outside rolled-back transaction for full audit trail
+
       if (err instanceof RescuePlanConflictException) {
         await this.auditService
           .recordAudit({

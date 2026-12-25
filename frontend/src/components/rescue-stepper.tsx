@@ -14,7 +14,7 @@ const STEPS = [
 ];
 
 export function RescueStepper({ status }: RescueStepperProps) {
-  let completedUpTo = 0; // index 0..4
+  let completedUpTo = 0;
   if (status === 'OPEN') completedUpTo = 1;
   else if (status === 'TRIAGING') completedUpTo = 2;
   else if (status === 'RESCUE_PROPOSED') completedUpTo = 3;
@@ -22,7 +22,7 @@ export function RescueStepper({ status }: RescueStepperProps) {
 
   return (
     <div className="flex items-start justify-between relative pt-1">
-      {/* Connecting Track */}
+
       <div className="absolute top-[15px] left-[12%] right-[12%] h-[2px] bg-slate-200">
         <div
           className="h-full bg-blue-600 transition-all duration-500"

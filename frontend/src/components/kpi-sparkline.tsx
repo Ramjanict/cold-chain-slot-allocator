@@ -10,10 +10,6 @@ interface KpiSparklineProps {
   gradientId: string;
 }
 
-/**
- * Isolated Client Component for the Recharts KPI sparkline so KpiSparkCard itself
- * remains a pure Server Component.
- */
 export function KpiSparkline({ data, stroke, fill, gradientId }: KpiSparklineProps) {
   const chartData = data.map((v, i) => ({ i, v }));
 

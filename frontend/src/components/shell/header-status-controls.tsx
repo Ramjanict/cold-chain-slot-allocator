@@ -14,10 +14,6 @@ import {
   useGetHealthQuery,
 } from '@/store/api/coldChainApi';
 
-/**
- * Isolated Client Component for live sync trigger, real-time clock, socket indicator,
- * and emergency notification bell.
- */
 export function HeaderStatusControls() {
   const dispatch = useAppDispatch();
   const socketState = useAppSelector((s) => s.realtime.connectionState);

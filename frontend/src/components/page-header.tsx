@@ -11,9 +11,6 @@ interface PageHeaderProps {
   className?: string;
 }
 
-/**
- * Pure Server Component for consistent page headers across all App Router routes.
- */
 export function PageHeader({
   title,
   description,

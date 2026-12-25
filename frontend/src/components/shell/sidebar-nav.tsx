@@ -13,10 +13,6 @@ interface SidebarNavProps {
   onNavigate?: () => void;
 }
 
-/**
- * Isolated Client Component for sidebar navigation active-state highlighting,
- * collapsed icon-rail tooltips, and the live emergency alert count badge.
- */
 export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
   const pathname = usePathname();
   const { data: disruptionsRes } = useGetDisruptionsQuery(undefined, {

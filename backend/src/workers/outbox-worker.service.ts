@@ -9,16 +9,6 @@ import { INTERACTIVE_TX_OPTIONS } from '../common/utils/prisma-tx.util';
 
 export const OUTBOX_QUEUE_NAME = 'coldchain-outbox-events';
 
-/**
- * Transactional Outbox Poller + BullMQ Queue Processor.
- * Runs in the dedicated worker container (`node dist/worker.main.js`).
- *
- * 1. Polls `outbox_events` with `FOR UPDATE SKIP LOCKED` so multiple workers
- *    never double-publish the same event.
- * 2. Enqueues event into BullMQ (Redis).
- * 3. BullMQ processor broadcasts event on Redis Pub/Sub channel `coldchain:events`
- *    so all Socket.IO API instances emit it in real time.
- */
 @Injectable()
 export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(OutboxWorkerService.name);

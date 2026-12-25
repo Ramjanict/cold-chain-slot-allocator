@@ -1,6 +1,3 @@
-/**
- * Haversine distance in kilometers between two WGS84 coordinates.
- */
 export function haversineDistanceKm(
   lat1: number,
   lon1: number,
@@ -20,6 +17,6 @@ export function haversineDistanceKm(
 
 export function estimateEtaMinutes(distanceKm: number, avgSpeedKmh = 55): number {
   const safeSpeed = Math.max(avgSpeedKmh, 15);
-  // Add 15 min dispatch/cross-docking buffer
+
   return Math.ceil((distanceKm / safeSpeed) * 60 + 15);
 }

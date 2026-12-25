@@ -107,7 +107,6 @@ export default function LeafletFleetMapInner({
     return DEFAULT_HUBS;
   }, [hubs]);
 
-  // Initialize Leaflet map once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -119,9 +118,6 @@ export default function LeafletFleetMapInner({
       scrollWheelZoom: false,
     });
 
-    // Clean pastel topographic basemap (zero API key required — works out of the box in Docker).
-    // If you obtain a dedicated CARTO Basemaps key from carto.com/basemaps/apikey,
-    // set NEXT_PUBLIC_USE_CARTO_TILES=true and NEXT_PUBLIC_CARTO_API_KEY=<key>.
     const useCarto =
       process.env.NEXT_PUBLIC_USE_CARTO_TILES === 'true' &&
       Boolean(process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim());
@@ -162,7 +158,6 @@ export default function LeafletFleetMapInner({
     };
   }, [compact]);
 
-  // Render corridors, hubs, and live truck markers whenever API data changes
   useEffect(() => {
     const map = mapRef.current;
     const group = overlayRef.current;
@@ -180,7 +175,6 @@ export default function LeafletFleetMapInner({
     const bgr = byCode.get('BGR') ?? [24.8465, 89.3773];
     const khl = byCode.get('KHL') ?? [22.8456, 89.5403];
 
-    // Primary corridor: DHK -> CML -> CTG
     L.polyline([dhk, cml], {
       color: hasDisruption ? '#ef4444' : '#2563eb',
       weight: 3.5,
@@ -195,7 +189,6 @@ export default function LeafletFleetMapInner({
       opacity: 0.85,
     }).addTo(group);
 
-    // Secondary corridors
     L.polyline([dhk, syl], {
       color: '#64748b',
       weight: 2.2,
@@ -210,7 +203,6 @@ export default function LeafletFleetMapInner({
       opacity: 0.72,
     }).addTo(group);
 
-    // Hub markers
     for (const h of hubCoords) {
       const icon = L.divIcon({
         className: 'cc-marker-pin',
@@ -225,7 +217,6 @@ export default function LeafletFleetMapInner({
       L.marker([h.lat, h.lng], { icon, interactive: false }).addTo(group);
     }
 
-    // Slight visual spread for nearby Cumilla-corridor trucks so labels never stack
     const jitter: Record<string, [number, number]> = {
       'TRK-001': [0.02, 0.03],
       'TRK-002': [0.16, -0.25],
@@ -321,7 +312,6 @@ export default function LeafletFleetMapInner({
     >
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Legend Pill */}
       {showOverlays && (
         <div className="pointer-events-none absolute top-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-xl bg-white/95 backdrop-blur px-3 py-1.5 text-[11px] font-medium text-slate-600 shadow-sm border border-slate-200/70">
           <span className="inline-flex items-center gap-1.5">
@@ -339,7 +329,6 @@ export default function LeafletFleetMapInner({
         </div>
       )}
 
-      {/* Corridor Summary Pill */}
       {showOverlays && (
         <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex items-center gap-2.5 rounded-xl bg-white/95 backdrop-blur px-3.5 py-2 shadow-sm border border-slate-200/80">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200">
@@ -356,7 +345,6 @@ export default function LeafletFleetMapInner({
         </div>
       )}
 
-      {/* Custom Map Controls */}
       <div className="absolute bottom-3 right-3 z-[400] flex flex-col gap-1">
         <Button
           variant="outline"

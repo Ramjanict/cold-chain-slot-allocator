@@ -29,23 +29,12 @@ export interface BucketReservationRequest {
   palletQuantity: number;
 }
 
-/**
- * SINGLE SOURCE OF TRUTH for cold-chain pallet capacity.
- * Used identically by BOTH normal bookings and emergency rescue transfers.
- */
 @Injectable()
 export class CapacityEngineService {
   private readonly logger = new Logger(CapacityEngineService.name);
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Finds all active journeys + compartments that:
-   * 1. Are on ACTIVE trucks and SCHEDULED/IN_TRANSIT journeys
-   * 2. Cover a contiguous segment sequence from originHubId to destinationHubId
-   * 3. Have STRICT temperature containment (comp.min <= cargo.min && comp.max >= cargo.max)
-   * 4. Have at least 1 available pallet across every covered segment (bottleneck min)
-   */
   async findCompatibleOptions(
     params: {
       originHubId: string;
@@ -70,10 +59,6 @@ export class CapacityEngineService {
     return options;
   }
 
-  /**
-   * Loads active journeys & capacity buckets in ONE database query and matches
-   * every requested temperature range in memory using strict containment.
-   */
   async findCompatibleOptionsForRanges(
     params: {
       originHubId: string;
@@ -133,7 +118,6 @@ export class CapacityEngineService {
       const coveredSegmentSet = new Set(coveredSegmentIds);
       const estimatedMinutes = coveredSegments.reduce((sum, s) => sum + s.estimatedMin, 0);
 
-      // Group buckets by compartmentId
       const byComp = new Map<string, typeof journey.capacityBuckets>();
       for (const b of journey.capacityBuckets) {
         if (!coveredSegmentSet.has(b.routeSegmentId)) continue;
@@ -172,7 +156,6 @@ export class CapacityEngineService {
       }
     }
 
-    // Prefer options with exact/tighter capacity fit and faster arrival
     candidates.sort((a, b) => {
       if (a.availablePallets !== b.availablePallets) {
         return a.availablePallets - b.availablePallets;
@@ -192,11 +175,6 @@ export class CapacityEngineService {
     );
   }
 
-  /**
-   * Acquires pessimistic row locks (SELECT ... FOR UPDATE) in DETERMINISTIC
-   * sorted UUID order to eliminate circular-wait deadlocks during concurrent
-   * multi-truck split bookings.
-   */
   async lockBucketsInSortedOrder(
     tx: Prisma.TransactionClient,
     bucketIds: string[],
@@ -223,20 +201,12 @@ export class CapacityEngineService {
     return map;
   }
 
-  /**
-   * Atomically reserves pallets across multiple capacity buckets inside an
-   * existing PostgreSQL transaction.
-   * Combines sorted FOR UPDATE row locking + guarded SQL UPDATE + CHECK constraint.
-   * If ANY single bucket cannot satisfy the reservation, throws InsufficientCapacityException
-   * so PostgreSQL rolls back ALL previous reservations atomically.
-   */
   async reserveBucketsAtomically(
     tx: Prisma.TransactionClient,
     requests: BucketReservationRequest[],
   ): Promise<void> {
     if (requests.length === 0) return;
 
-    // Aggregate quantities per bucketId in case caller references a bucket twice
     const aggregated = new Map<string, number>();
     for (const req of requests) {
       if (req.palletQuantity <= 0) continue;
@@ -280,9 +250,6 @@ export class CapacityEngineService {
     }
   }
 
-  /**
-   * Atomically releases previously reserved pallets in deterministic sorted lock order.
-   */
   async releaseBucketsAtomically(
     tx: Prisma.TransactionClient,
     requests: BucketReservationRequest[],

@@ -8,15 +8,7 @@ export type AcquireResult =
 
 @Injectable()
 export class IdempotencyService {
-  /**
-   * Acquires an atomic idempotency lock inside the caller's PostgreSQL transaction.
-   *
-   * - First request with (scope, key): inserts PROCESSING row and returns EXECUTE.
-   * - Concurrent duplicate request: ON CONFLICT DO NOTHING, then SELECT ... FOR UPDATE
-   *   blocks cleanly until the winner commits or rolls back. Once winner commits,
-   *   this returns REPLAY with the exact stored response.
-   * - Same key with different payload SHA-256 hash: throws 409 Conflict.
-   */
+
   async acquireOrReplay(
     tx: Prisma.TransactionClient,
     params: { scope: string; key: string; requestHash: string },
@@ -32,7 +24,6 @@ export class IdempotencyService {
       return { kind: 'EXECUTE', recordId: inserted[0].id };
     }
 
-    // Existing row: lock it (waits for concurrent in-flight transaction to finish)
     const rows = await tx.$queryRaw<
       Array<{
         id: string;

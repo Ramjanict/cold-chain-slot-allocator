@@ -145,7 +145,7 @@ export function DashboardClient({
 
   return (
     <div className="space-y-5">
-      {/* Page Title & Interactive Controls */}
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-bold tracking-tight text-[#0f1f3d] leading-tight">
@@ -184,7 +184,6 @@ export function DashboardClient({
         </div>
       </div>
 
-      {/* Top 4 Sparkline KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiSparkCard
           label="Active Trucks"
@@ -228,7 +227,6 @@ export function DashboardClient({
         />
       </div>
 
-      {/* Main Middle Row: Live Fleet Map + Recent Alerts + Server-rendered Hero Banner */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="cold-card p-4 xl:col-span-8 flex flex-col">
           <div className="flex items-center justify-between mb-3">
@@ -333,7 +331,6 @@ export function DashboardClient({
         </div>
       </div>
 
-      {/* Real-Time Capacity Donut + Temp Zones + Emergency Console Stepper */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="cold-card p-5 xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -466,7 +463,6 @@ export function DashboardClient({
         </div>
       </div>
 
-      {/* Bottom 3-Column Row: Active Bookings · Segment Trends · Available Trucks */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="cold-card p-5 xl:col-span-4">
           <div className="flex items-center justify-between mb-3">

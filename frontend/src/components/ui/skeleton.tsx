@@ -1,9 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
-/**
- * Reusable shimmer skeleton block for professional backend loading states.
- */
 export function Skeleton({
   className,
   ...props

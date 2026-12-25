@@ -211,10 +211,6 @@ export class RoutesService {
     );
   }
 
-  /**
-   * Creates a truck journey and automatically initializes segment-level
-   * capacity_buckets for every (segment x compartment) pair.
-   */
   async createJourney(dto: CreateJourneyDto) {
     const departureAt = new Date(dto.departureAt);
     const arrivalAt = new Date(dto.arrivalAt);
@@ -247,7 +243,7 @@ export class RoutesService {
     const status = dto.status ?? JourneyStatus.IN_TRANSIT;
 
     return this.prisma.$transaction(async (tx) => {
-      // Serialize concurrent journey assignments per truck to prevent race-condition overlaps
+
       await tx.$executeRaw`SELECT id FROM trucks WHERE id = ${dto.truckId}::uuid FOR UPDATE`;
 
       if (ACTIVE_JOURNEY_STATUSES.includes(status)) {

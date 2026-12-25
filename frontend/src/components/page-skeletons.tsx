@@ -3,11 +3,6 @@ import { Loader2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-/**
- * Pure Server Component collection of polished loading skeletons used both by
- * Next.js App Router `loading.tsx` boundaries and inline RTK Query fetching states.
- */
-
 export function KpiGridSkeleton({ count = 4 }: { count?: number }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

@@ -2,10 +2,6 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, Zap } from 'lucide-react';
 
-/**
- * Pure Server Component hero banner for the Operations Dashboard.
- * Passed as a slot to avoid bundling static markup and copy in client JS.
- */
 export function RescueHeroBanner() {
   return (
     <div className="rescue-banner-gradient rounded-2xl p-5 text-white relative overflow-hidden shadow-md min-h-[138px] flex flex-col justify-between">

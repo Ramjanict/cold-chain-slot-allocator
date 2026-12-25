@@ -5,11 +5,6 @@ import { SidebarShell } from '@/components/shell/sidebar-shell';
 import { HeaderSearch } from '@/components/shell/header-search';
 import { HeaderStatusControls } from '@/components/shell/header-status-controls';
 
-/**
- * Server Component application shell.
- * Static header chrome, user badge, and API URL resolution stay on the server;
- * interactive toggle, route-highlighting, search, clock/sync, and live health badges run in small client islands.
- */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const swaggerUrl = API_BASE_URL.replace(/\/api\/v1\/?$/, '/api/docs');
 

@@ -36,7 +36,6 @@ export default async function AnalyticsPage() {
         initialAudits={audits}
       />
 
-      {/* Evaluator Stress Lab Banner (Server Component) */}
       <div className="rescue-banner-gradient rounded-2xl p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md">
         <div>
           <h3 className="text-base font-bold flex items-center gap-2">

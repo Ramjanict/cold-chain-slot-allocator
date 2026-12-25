@@ -24,9 +24,6 @@ interface RescueScoreChartProps {
   data: RescueScoreChartDatum[];
 }
 
-/**
- * Shared isolated Client Component rendering the deterministic rescue candidate score breakdown.
- */
 export function RescueScoreChart({ data }: RescueScoreChartProps) {
   if (data.length === 0) {
     return (

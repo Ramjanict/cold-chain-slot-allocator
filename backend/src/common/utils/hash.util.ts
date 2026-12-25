@@ -1,9 +1,5 @@
 import { createHash } from 'crypto';
 
-/**
- * Deterministic canonical JSON hash (sorted keys recursively) so two
- * logically identical payloads produce the exact same SHA-256 digest.
- */
 export function canonicalizeJson(value: unknown): string {
   if (value === null || typeof value !== 'object') {
     return JSON.stringify(value);
